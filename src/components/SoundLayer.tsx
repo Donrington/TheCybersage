@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
-import { sfx, type CueName } from '@/lib/sound';
+import { sfx, CUES, type CueName } from '@/lib/sound';
 
 /**
  * Page-wide sound, mounted once in the root layout. Renders nothing; it listens.
@@ -13,6 +13,12 @@ import { sfx, type CueName } from '@/lib/sound';
  *
  * Opt out per element or subtree with data-sound="off". data-sound="primary" gives a call to action the heavier
  * press; data-sound="soft" the light tap.
+ *
+ * Cards and rows that have a hover effect but are not links declare their own sound with data-hover-cue="<cue>"
+ * (and data-hover-deg="<n>" for pitched or per-item cues): it plays once when a real pointer enters them.
+ *
+ * Browsers keep audio locked until a click, key press or tap (hovering is not one), so the first time someone hovers
+ * something while it is still locked, a small hint says sound starts after their first click.
  *
  * Hover only counts when the pointer actually moved a moment ago. Content sliding under a still cursor during a
  * scroll fires pointerover too, and that must stay silent.
@@ -52,6 +58,7 @@ function pressCue(el: HTMLElement, touch: boolean): CueName {
 
 export function SoundLayer() {
   const pathname = usePathname();
+  const hint = useRef<HTMLDivElement>(null);
 
   // Page-level listeners, once.
   useEffect(() => {
@@ -68,6 +75,44 @@ export function SoundLayer() {
       sfx.play('hover', { deg: Math.floor(Math.random() * 5), pan: panOf(el) });
     };
 
+    // The hint: once per page load, only while audio is locked and sound is not muted, never during the loader.
+    let hinted = false;
+    let hintTimer = 0;
+    const showHint = () => {
+      const node = hint.current;
+      if (hinted || !node || sfx.getStatus() !== 'locked' || document.documentElement.hasAttribute('data-loading')) return;
+      hinted = true;
+      node.dataset.show = 'true';
+      hintTimer = window.setTimeout(() => {
+        node.dataset.show = 'false';
+      }, 4500);
+    };
+    const hideHint = () => {
+      window.clearTimeout(hintTimer);
+      if (hint.current) hint.current.dataset.show = 'false';
+    };
+    const stopHints = sfx.subscribe(() => {
+      if (sfx.getStatus() !== 'locked') hideHint();
+    });
+
+    // Elements with their own hover sound (data-hover-cue). Once per entry, with a short per-element cool-down.
+    const cueAt = new WeakMap<Element, number>();
+    const cueHover = (e: PointerEvent) => {
+      const t = e.target;
+      if (!(t instanceof Element)) return false;
+      const el = t.closest<HTMLElement>('[data-hover-cue]');
+      if (!el || el.closest('[data-sound="off"]')) return false;
+      if (e.relatedTarget instanceof Node && el.contains(e.relatedTarget)) return false;
+      const name = el.dataset.hoverCue as CueName;
+      if (!(name in CUES)) return false;
+      if (!sfx.pointerRecent(140) || sfx.isQuiet()) return false;
+      const now = performance.now();
+      if (now - (cueAt.get(el) ?? -1e9) < 600) return true;
+      cueAt.set(el, now);
+      sfx.play(name, { deg: Number(el.dataset.hoverDeg ?? 0) || 0, pan: panOf(el) * 0.5 });
+      return true;
+    };
+
     const onMove = () => sfx.notePointer();
     const onOver = (e: PointerEvent) => {
       // A finger landing is the pointer acting (pointerover precedes pointerenter), but touch gets no hover tick.
@@ -75,6 +120,10 @@ export function SoundLayer() {
         sfx.notePointer();
         return;
       }
+      if (sfx.getStatus() === 'locked' && sfx.pointerRecent(140) && (interactive(e) || (e.target as Element | null)?.closest?.('[data-hover-cue]'))) {
+        showHint();
+      }
+      cueHover(e);
       const el = interactive(e);
       if (!el) return;
       if (e.relatedTarget instanceof Node && el.contains(e.relatedTarget)) return;
@@ -147,6 +196,8 @@ export function SoundLayer() {
     document.addEventListener('touchend', unlock, { capture: true, passive: true });
     document.addEventListener('click', unlock, true);
     return () => {
+      stopHints();
+      window.clearTimeout(hintTimer);
       document.removeEventListener('pointermove', onMove, true);
       document.removeEventListener('pointerover', onOver, true);
       document.removeEventListener('pointerdown', onDown, true);
@@ -183,5 +234,14 @@ export function SoundLayer() {
     return () => io.disconnect();
   }, [pathname]);
 
-  return null;
+  return (
+    <div
+      ref={hint}
+      aria-hidden
+      data-show="false"
+      className="t-mono pointer-events-none fixed bottom-6 left-1/2 z-[60] -translate-x-1/2 border border-white/20 bg-[#0A0A0A]/90 px-4 py-2.5 whitespace-nowrap text-white/80 opacity-0 transition-opacity duration-500 data-[show=true]:opacity-100 motion-reduce:transition-none"
+    >
+      SOUND ON · CLICK ANYWHERE TO START
+    </div>
+  );
 }

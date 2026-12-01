@@ -168,8 +168,9 @@ export const CUES = {
     len: 120,
     gap: 45,
     run(h) {
-      burst(h, { d: 0.012, f: 5200, q: 2.5, g: 0.05 });
-      tone(h, { f: note(15 + (h.deg % 5)), d: 0.05, g: 0.035, send: 0.3 });
+      // Raised about 9 dB from the first pass (peak -32 dBFS): at that level most people never noticed it.
+      burst(h, { d: 0.014, f: 5200, q: 2.5, g: 0.13 });
+      tone(h, { f: note(15 + (h.deg % 5)), d: 0.06, g: 0.095, send: 0.3 });
     },
   },
 
@@ -429,6 +430,65 @@ export const CUES = {
     run(h) {
       tone(h, { f: note(10 + h.deg), d: 0.04, g: 0.05 });
       burst(h, { f: 4000, q: 2, d: 0.008, g: 0.04 });
+    },
+  },
+
+  /**
+   * Hovering a service card: one distinct motif per service (deg 0..4), all in the scale so they sit together.
+   * 0 systems architecture: a few plotted strokes, then a settled low note, then a high glass note
+   * 1 cloud and DevOps: air lifting, three rising glass notes
+   * 2 distributed backends: packets hopping between nodes, ping-ponging left and right
+   * 3 reliability: a steady heartbeat, lub-dub
+   * 4 full-stack: a stack of notes built from the bottom up
+   */
+  service: {
+    len: 1200,
+    gap: 350,
+    run(h) {
+      switch (((h.deg % 5) + 5) % 5) {
+        case 0:
+          burst(h, { f: 3200, q: 1.2, a: 0.01, d: 0.07, g: 0.075 });
+          burst(h, { at: 0.09, f: 2700, q: 1.2, a: 0.01, d: 0.07, g: 0.075, pan: 0.25 });
+          burst(h, { at: 0.18, f: 3600, q: 1.2, a: 0.01, d: 0.06, g: 0.068, pan: -0.25 });
+          tone(h, { type: 'triangle', f: note(0), at: 0.22, d: 0.5, g: 0.165, lp: 900, send: 0.4 });
+          glass(h, note(10), 0.32, 0.45, 0.075, 0.5);
+          break;
+        case 1:
+          burst(h, { f: 500, f2: 4200, q: 0.8, a: 0.2, d: 0.3, g: 0.125, send: 0.35 });
+          glass(h, note(11), 0.12, 0.5, 0.108, 0.7);
+          glass(h, note(13), 0.24, 0.6, 0.108, 0.7);
+          glass(h, note(15), 0.38, 0.8, 0.09, 0.8);
+          break;
+        case 2:
+          [10, 13, 11, 15, 12].forEach((deg, i) =>
+            tone(h, { f: note(deg), at: i * 0.055, a: 0.002, d: 0.07, g: 0.175, pan: i % 2 ? 0.6 : -0.6, send: 0.25 }),
+          );
+          burst(h, { f: 5200, q: 2, d: 0.012, g: 0.085 });
+          break;
+        case 3:
+          tone(h, { f: 110, f2: 52, fd: 0.1, a: 0.004, d: 0.16, g: 0.26 });
+          tone(h, { f: 96, f2: 46, fd: 0.1, a: 0.004, d: 0.18, g: 0.2, at: 0.17 });
+          tone(h, { f: note(10), at: 0.34, d: 0.25, g: 0.1, send: 0.5 });
+          break;
+        default:
+          [0, 5, 8, 10, 13].forEach((deg, i) =>
+            tone(h, { type: 'triangle', f: note(deg), at: i * 0.06, a: 0.003, d: 0.28, g: 0.14, lp: 3000, send: 0.45 }),
+          );
+          burst(h, { f: 3800, q: 1.5, at: 0.3, d: 0.012, g: 0.08 });
+      }
+    },
+  },
+
+  /** A layer of the Systems stack dropping into place as you scroll (deg 0..6): a soft low thock and a plucked scale note, climbing with the layer. */
+  drop: {
+    len: 800,
+    gap: 90,
+    run(h) {
+      tone(h, { f: 170, f2: 58, fd: 0.09, a: 0.003, d: 0.16, g: 0.3 });
+      burst(h, { type: 'lowpass', f: 1400, f2: 350, d: 0.05, g: 0.12 });
+      const f = note(5 + h.deg);
+      tone(h, { type: 'triangle', f, at: 0.025, a: 0.003, d: 0.3, g: 0.14, lp: 3000, send: 0.5 });
+      tone(h, { f: f * 2, at: 0.025, d: 0.16, g: 0.05, send: 0.5 });
     },
   },
 

@@ -8,6 +8,10 @@ interface RevealProps {
   /** Stagger, in ms, added to the transition. */
   delay?: number;
   className?: string;
+  /** Sound that plays once when a real pointer enters this element (see SoundLayer). */
+  hoverCue?: string;
+  /** Index or pitch step passed to that cue. */
+  hoverDeg?: number;
   children: ReactNode;
 }
 
@@ -18,7 +22,7 @@ interface RevealProps {
  * see the final state. After mount, only elements that start BELOW the fold
  * are marked pending, so nothing on the first screen ever blinks out.
  */
-export function Reveal({ as = 'div', delay = 0, className, children }: RevealProps) {
+export function Reveal({ as = 'div', delay = 0, className, hoverCue, hoverDeg, children }: RevealProps) {
   // One concrete tag type for the ref; every allowed tag is an HTMLElement.
   const Tag = as as 'div';
   const ref = useRef<HTMLDivElement>(null);
@@ -46,7 +50,7 @@ export function Reveal({ as = 'div', delay = 0, className, children }: RevealPro
   }, [delay]);
 
   return (
-    <Tag ref={ref} className={className}>
+    <Tag ref={ref} className={className} data-hover-cue={hoverCue} data-hover-deg={hoverDeg}>
       {children}
     </Tag>
   );

@@ -103,6 +103,9 @@ function StackStage() {
       target = p;
       const a = Math.min(N - 1, Math.floor(p * N));
       if (a !== lastActive) {
+        // A layer drops into place as the packet reaches it, scrolling down or back up. Silent on the first
+        // measurement and during the nav buttons' own jumps (they play their own note).
+        if (lastActive !== -1 && !sfx.isQuiet()) sfx.play('drop', { deg: a });
         lastActive = a;
         setActive(a);
       }
@@ -122,8 +125,10 @@ function StackStage() {
   const goTo = (i: number) => {
     const wrap = wrapRef.current;
     if (!wrap) return;
-    // Only the nav buttons call this (click, Enter, Space), so the layers climb the scale on selection, never on scroll.
+    // The nav buttons play one note that climbs the scale with the layer; the drops while scrolling stay quiet
+    // for the length of the jump.
     sfx.play('layer', { deg: i });
+    sfx.quiet(1300);
     const top = wrap.getBoundingClientRect().top + window.scrollY;
     const span = wrap.offsetHeight - window.innerHeight;
     const y = top + ((i + 0.5) / N) * span;

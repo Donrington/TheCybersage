@@ -129,7 +129,7 @@ export function About() {
               <div className="grid sm:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
                 {/* Portrait */}
                 <div className="p-4 pr-5 pb-5 sm:p-5 sm:pr-6">
-                  <div ref={portraitRef} className="portrait relative aspect-[4/5] w-full bg-black/5">
+                  <div ref={portraitRef} data-hover-cue="swap" className="portrait relative aspect-[4/5] w-full bg-black/5">
                     <span className="portrait-clip">
                     <Image
                       src="/hero/portrait-built.jpg"

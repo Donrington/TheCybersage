@@ -8,6 +8,7 @@ import { SECTIONS } from '@/content/site';
 import { SplitHeading } from '@/components/ui/SplitHeading';
 import { Corners } from '@/components/ui/Corners';
 import { sfx } from '@/lib/sound';
+import { useScrollEngine } from '@/lib/useScrollEngine';
 
 const N = TESTIMONIALS.length;
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -30,6 +31,8 @@ export function Testimonials() {
   const [held, setHeld] = useState(false); // pointer/focus inside
   const [seen, setSeen] = useState(false); // on screen and tab visible
   const root = useRef<HTMLElement>(null);
+  const card = useRef<HTMLDivElement>(null);
+  useScrollEngine(card, { prop: '--tcard' });
   const running = playing && !held && seen;
 
   useEffect(() => {
@@ -92,7 +95,7 @@ export function Testimonials() {
             <Corners />
           </figure>
 
-          <div aria-live={running ? 'off' : 'polite'} className="relative border border-white/20">
+          <div ref={card} aria-live={running ? 'off' : 'polite'} className="testimonial-card relative border border-white/20">
             <Corners />
             <p className="t-mono flex items-center justify-between bg-white px-4 py-2 text-[#0A0A0A]">
               <span>{src}</span>

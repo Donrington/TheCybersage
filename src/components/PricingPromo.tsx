@@ -50,7 +50,7 @@ export function PricingPromo() {
             </Link>
           </li>
           {TIERS.map((t, i) => (
-            <li key={t.label} className="price-row relative flex min-h-20 flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b border-black/25 px-5 py-5 transition-colors duration-300 hover:bg-white sm:px-7">
+            <li key={t.label} data-hover-cue="detent" data-hover-deg={i} className="price-row relative flex min-h-20 flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b border-black/25 px-5 py-5 transition-colors duration-300 hover:bg-white sm:px-7">
               <span className="flex items-baseline gap-5">
                 <span className="t-mono text-on-canvas-3">{String(i + 1).padStart(2, '0')}</span>
                 <span>
