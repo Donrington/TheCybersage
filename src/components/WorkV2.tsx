@@ -454,148 +454,57 @@ export function WorkV2() {
       });
     });
 
-    // Phones, tablets and short laptops: the plate is a tall column, so CSS
-    // pins it by its bottom (top = 100svh - plate height) and the next one
-    // slides over it. Copy and media are stacked here, so each block gets its
-    // own scrubbed entrance instead of one trigger for the whole plate.
+    // Phones, tablets and short laptops: the same reveals, but each one plays ONCE on a timer when its block comes
+    // into view. Nothing here is pinned or tied to the scroll position: on touch screens scroll runs off the main
+    // thread, so scroll-scrubbed transforms and JS-measured sticky pins lag behind the finger and judder (the first
+    // phone version did exactly that). An IntersectionObserver starts each timeline; nothing is measured.
     mm.add('(max-width: 1023px), (max-height: 719px)', () => {
       const cases = gsap.utils.toArray<HTMLElement>('.work-case', list);
-      const observers: ResizeObserver[] = [];
-
-      // --plate-h lets CSS align the bottom of a tall plate with the bottom of
-      // the screen while it is pinned. Images and fonts change the height after
-      // mount, so the plate is measured and kept current.
-      const measure = (el: HTMLElement) => {
-        el.style.setProperty('--plate-h', `${el.offsetHeight}px`);
+      const play = new Map<Element, gsap.core.Timeline>();
+      const io = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (!entry.isIntersecting) return;
+            io.unobserve(entry.target);
+            play.get(entry.target)?.play();
+          });
+        },
+        { rootMargin: '0px 0px -12% 0px' },
+      );
+      const watch = (el: Element | null, tl: gsap.core.Timeline) => {
+        if (!el) return;
+        play.set(el, tl);
+        io.observe(el);
       };
-      cases.forEach((el) => {
-        measure(el);
-        if (typeof ResizeObserver !== 'undefined') {
-          const ro = new ResizeObserver(() => measure(el));
-          ro.observe(el);
-          observers.push(ro);
-        }
-      });
 
-      cases.forEach((el, i) => {
-        const rail = el.querySelector<HTMLElement>('.work-case-rail');
+      cases.forEach((el) => {
         const railLine = el.querySelector<HTMLElement>('.work-rail-line');
-        const copy = el.querySelector<HTMLElement>('.work-case-copy');
-        const media = el.querySelector<HTMLElement>('.work-case-media');
         const frame = el.querySelector<HTMLElement>('.work-frame');
         const img = el.querySelector<HTMLElement>('.work-frame-img');
+        const pairB = el.querySelector<HTMLElement>('.work-pair-b');
         const words = gsap.utils.toArray<HTMLElement>('.work-word > span', el);
-        const items = gsap.utils.toArray<HTMLElement>(
-          '.work-outcome, .work-facts, .work-spec > div, .work-actions',
-          el,
-        );
+        const items = gsap.utils.toArray<HTMLElement>('.work-outcome, .work-facts, .work-spec > div, .work-actions', el);
 
-        if (rail && railLine) {
-          gsap.fromTo(
-            railLine,
-            { scaleX: 0 },
-            {
-              scaleX: 1,
-              ease: 'power3.out',
-              transformOrigin: 'left center',
-              scrollTrigger: { trigger: rail, start: 'top 94%', end: 'top 72%', scrub: 0.8 },
-            },
-          );
+        const rail = gsap.timeline({ paused: true });
+        if (railLine) rail.fromTo(railLine, { scaleX: 0 }, { scaleX: 1, transformOrigin: 'left center', duration: 0.9, ease: 'power3.out' });
+        watch(el.querySelector('.work-case-rail'), rail);
+
+        const copy = gsap.timeline({ paused: true });
+        if (words.length) copy.fromTo(words, { yPercent: 115 }, { yPercent: 0, duration: 0.9, ease: 'power4.out', stagger: 0.07 }, 0);
+        if (items.length) copy.fromTo(items, { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: 0.75, ease: 'power3.out', stagger: 0.06 }, 0.15);
+        watch(el.querySelector('.work-case-copy'), copy);
+
+        const media = gsap.timeline({ paused: true });
+        if (frame) media.fromTo(frame, { clipPath: 'inset(80px -24px -24px -24px)' }, { clipPath: 'inset(-24px -24px -24px -24px)', duration: 1, ease: 'power3.out' }, 0);
+        if (img) media.fromTo(img, { scale: 1.15, yPercent: 4 }, { scale: 1, yPercent: 0, duration: 1.2, ease: 'power2.out' }, 0);
+        if (pairB) {
+          const fromRight = el.getAttribute('data-side') !== 'right';
+          media.fromTo(pairB, { x: fromRight ? 50 : -50, y: 30, opacity: 0 }, { x: 0, y: 0, opacity: 1, duration: 0.9, ease: 'power3.out' }, 0.25);
         }
-
-        // Copy: the name rises out of its masks, then the outcome, facts, spec
-        // rows and actions stagger up.
-        if (copy) {
-          const entrance = gsap.timeline({
-            scrollTrigger: { trigger: copy, start: 'top 90%', end: 'top 42%', scrub: 0.8 },
-          });
-          if (words.length) {
-            entrance.fromTo(
-              words,
-              { yPercent: 115 },
-              { yPercent: 0, ease: 'power4.out', duration: 0.9, stagger: 0.08 },
-              0,
-            );
-          }
-          if (items.length) {
-            entrance.fromTo(
-              items,
-              { y: 28, opacity: 0 },
-              { y: 0, opacity: 1, ease: 'power3.out', duration: 0.8, stagger: 0.07 },
-              0.12,
-            );
-          }
-        }
-
-        // Media: the frame wipes open (px at both ends so it interpolates and
-        // the -24px bleed keeps shadows and corner ticks), the shot settles, and
-        // a pair plate's second frame slides in from the side it overlaps.
-        if (media) {
-          const entrance = gsap.timeline({
-            scrollTrigger: { trigger: media, start: 'top 92%', end: 'top 50%', scrub: 0.8 },
-          });
-          if (frame) {
-            entrance.fromTo(
-              frame,
-              { clipPath: 'inset(80px -24px -24px -24px)' },
-              { clipPath: 'inset(-24px -24px -24px -24px)', ease: 'power3.out', duration: 1 },
-              0,
-            );
-          }
-          const pairB = el.querySelector<HTMLElement>('.work-pair-b');
-          if (pairB) {
-            const fromRight = el.getAttribute('data-side') !== 'right';
-            entrance.fromTo(
-              pairB,
-              { x: fromRight ? 60 : -60, y: 40, opacity: 0 },
-              { x: 0, y: 0, opacity: 1, ease: 'power3.out', duration: 1 },
-              0.2,
-            );
-          }
-          if (img) {
-            entrance.fromTo(
-              img,
-              { scale: 1.2, yPercent: 5 },
-              { scale: 1, yPercent: 0, ease: 'power2.out', duration: 1 },
-              0,
-            );
-
-            // Parallax on px y so the shot keeps drifting as it crosses the
-            // screen without fighting the entrance's scale/yPercent.
-            gsap.fromTo(
-              img,
-              { y: 20 },
-              {
-                y: -20,
-                ease: 'none',
-                scrollTrigger: { trigger: media, start: 'top bottom', end: 'bottom top', scrub: 0.6 },
-              },
-            );
-          }
-        }
-
-        // Exit: the next plate is the timer. The outgoing plate is pinned by its
-        // bottom, so it recedes from that edge and dims under the incoming one.
-        const next = cases[i + 1];
-        const inner = el.querySelector<HTMLElement>('.work-case-inner');
-        const dim = el.querySelector<HTMLElement>('.work-case-dim');
-        if (next && inner) {
-          const exit = gsap.timeline({
-            scrollTrigger: { trigger: next, start: 'top bottom', end: 'top 15%', scrub: 0.8 },
-          });
-          exit.to(
-            inner,
-            { scale: 0.94, yPercent: -2, transformOrigin: '50% 100%', ease: 'none' },
-            0,
-          );
-          if (dim) exit.to(dim, { opacity: 0.65, ease: 'none' }, 0);
-        }
+        watch(el.querySelector('.work-case-media'), media);
       });
 
-      return () => {
-        observers.forEach((ro) => ro.disconnect());
-        cases.forEach((el) => el.style.removeProperty('--plate-h'));
-      };
+      return () => io.disconnect();
     });
 
     // Pointer parallax: fine pointers only. quickTo keeps the tilt on a short

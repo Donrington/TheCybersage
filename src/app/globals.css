@@ -159,9 +159,15 @@
 .stack-overlap { position: relative; z-index: 2; margin-top: -10vh; }
 @media (prefers-reduced-motion: reduce) { .stack-overlap { margin-top: 0; } }
 
-/* About portrait: one gentle parallax layer (1.1x), --portrait from the scroll engine. */
+/* About portrait: the picture slides inside its frame with the scroll. --portrait (0..1 as the portrait crosses the
+   screen) comes from the scroll engine, so scrolling down slides the picture down and scrolling back up slides it
+   back. It was +-3% and moved the other way, which read as nothing happening; now +-7% on a 1.16 zoom (the zoom is
+   what leaves room to slide). Reduced motion keeps it still and barely zoomed. */
 .portrait-clip { position: absolute; inset: 0; overflow: hidden; }
-.portrait-img { scale: 1.08; translate: 0 calc((0.5 - var(--portrait, 0.5)) * 6%); }
+.portrait-img { scale: 1.02; }
+@media (prefers-reduced-motion: no-preference) {
+  .portrait-img { scale: 1.16; translate: 0 calc((var(--portrait, 0.5) - 0.5) * 14%); }
+}
 
 /* Page-to-page: cross-document View Transitions (Chrome/Edge/Safari 18+);
    other browsers navigate normally. */
@@ -1182,6 +1188,12 @@ body {
 .faq-item[open] .faq-icon svg { transform: rotate(45deg); }
 
 .testimonial-in { animation: hero-fade var(--dur-base) var(--ease-sig) both; }
+/* The caption card on the right slides down as you scroll down and back up as you scroll up (desktop). --tcard is
+   0..1 as the card crosses the screen, from the scroll engine; the screenshot beside it stays put, so the pair
+   shifts against each other. */
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  .testimonial-card { translate: 0 calc((var(--tcard, 0.5) - 0.5) * 120px); will-change: translate; }
+}
 /* Proof scene (src/components/BreathLine.tsx). Default = stacked final state (no JS, reduced motion).
    [data-cine] = the held stage: a sticky 100svh frame inside a 280svh section, layers positioned absolutely and
    driven by one scrubbed GSAP timeline. */
@@ -1454,32 +1466,8 @@ section[data-theme='dark']::after, section[data-theme='light']:not(.hero-sheet):
   }
 }
 
-/* Phones, tablets and short laptops: plates are tall columns (rail, copy,
-   media, Next footer), so they pin by their BOTTOM instead of their top.
-   --plate-h is measured per plate by WorkV2 and kept current with a
-   ResizeObserver; a plate shorter than the screen still pins at the top, a
-   taller one pins when its bottom reaches the bottom of the screen. svh, never
-   dvh, so the moving mobile toolbar cannot shift the pin. The depth cue matches
-   the desktop stack: a hairline catching the top edge and a long soft shadow
-   cast up onto the plate being covered. */
-@media (max-width: 1023px) and (prefers-reduced-motion: no-preference),
-  (max-height: 719px) and (prefers-reduced-motion: no-preference) {
-  .work-section .work-case {
-    position: sticky;
-    top: min(0px, calc(100svh - var(--plate-h, 100svh)));
-    background: #0a0a0a;
-    box-shadow: 0 -60px 120px -40px rgba(0, 0, 0, 0.9);
-  }
-  .work-section .work-case::before {
-    content: '';
-    position: absolute;
-    inset: -1px 0 auto 0;
-    height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.32), transparent);
-    z-index: 2;
-    pointer-events: none;
-  }
-}
+/* Phones, tablets and short laptops: plates stay in normal flow (no sticky stack, no scrubbed motion; it judders
+   on touch scrolling). Their reveals play once on a timer, see WorkV2.tsx. */
 
 /* Plate metadata rail: index, category, then year and host at the far edge. */
 .work-case-rail {

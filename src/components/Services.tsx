@@ -28,7 +28,7 @@ export function Services() {
           {SERVICES.map((s, i) => {
             const project = projectById(s.proof[0]);
             return (
-              <Reveal as="li" key={s.index} delay={(i % 3) * 80} className="svc-card flex flex-col border-r border-b border-black/20">
+              <Reveal as="li" key={s.index} delay={(i % 3) * 80} hoverCue="service" hoverDeg={i} className="svc-card flex flex-col border-r border-b border-black/20">
                 <div className="flex items-center justify-between px-6 pt-5">
                   <span className="svc-index t-mono text-ink" data-n={`[${s.index}]`}><span>[{s.index}]</span></span>
                   <span className="t-mono text-on-canvas-3 uppercase">{s.short}</span>

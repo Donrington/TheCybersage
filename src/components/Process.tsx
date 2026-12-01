@@ -20,7 +20,7 @@ export function Process() {
 
         <ol className="relative mt-12 grid border-t border-l border-on-ink-line md:grid-cols-4">
           {STEPS.map((s, i) => (
-            <li key={s.index} className="process-step group relative border-r border-b border-on-ink-line">
+            <li key={s.index} data-hover-cue="layer" data-hover-deg={i} className="process-step group relative border-r border-b border-on-ink-line">
               <p className="t-mono flex items-center justify-between border-b border-on-ink-line px-5 py-2 text-on-ink-3">
                 <span>STEP {s.index}</span>
                 <span className="text-on-ink-2">{s.duration.toUpperCase()}</span>
