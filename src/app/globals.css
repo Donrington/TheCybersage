@@ -1393,6 +1393,15 @@ section[data-theme='dark']::after, section[data-theme='light']:not(.hero-sheet):
   margin: 0 auto;
   padding: clamp(2.5rem, 4.5vw, 4rem) clamp(1rem, 4vw, 5rem) clamp(2rem, 4vw, 3.25rem);
 }
+/* Dim overlay the outgoing plate fades in as the next one covers it (GSAP). */
+.work-section .work-case-dim {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background: #0a0a0a;
+  opacity: 0;
+  pointer-events: none;
+}
 @media (min-width: 900px) {
   .work-case {
     display: flex;
@@ -1429,8 +1438,26 @@ section[data-theme='dark']::after, section[data-theme='light']:not(.hero-sheet):
   }
 }
 
+/* Depth cue: the incoming plate casts a long soft shadow up onto the plate it
+   covers, and a hairline catches the top edge. Only meaningful while stacked. */
+@media (min-width: 1024px) and (min-height: 720px) and (prefers-reduced-motion: no-preference) {
+  .work-section .work-case {
+    box-shadow: 0 -60px 120px -40px rgba(0, 0, 0, 0.9);
+  }
+  .work-section .work-case::before {
+    content: '';
+    position: absolute;
+    inset: -1px 0 auto 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.32), transparent);
+    z-index: 2;
+    pointer-events: none;
+  }
+}
+
 /* Plate metadata rail: index, category, then year and host at the far edge. */
 .work-case-rail {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -1466,6 +1493,18 @@ section[data-theme='dark']::after, section[data-theme='light']:not(.hero-sheet):
   margin-left: auto;
   color: rgba(255, 255, 255, 0.46);
 }
+/* Drawn by GSAP on the desktop stack (scaleX 0 -> 1); visible by default so
+   the list layouts and reduced motion never lose the hairline. */
+.work-section .work-rail-line {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.42);
+  transform-origin: left center;
+  pointer-events: none;
+}
 
 /* Alternating spread geometry. Default is copy-left at 5/7; the data
    attributes mirror the columns when the media moves to the left. */
@@ -1500,6 +1539,18 @@ section[data-theme='dark']::after, section[data-theme='light']:not(.hero-sheet):
   line-height: 0.92;
   letter-spacing: -0.045em;
   text-wrap: balance;
+}
+/* One mask per word: GSAP lifts the inner span from yPercent 115 to 0. */
+.work-section .work-word {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  padding-bottom: 0.1em;
+  margin-bottom: -0.1em;
+}
+.work-section .work-word > span {
+  display: inline-block;
+  will-change: transform;
 }
 .work-outcome {
   max-width: 48ch;
@@ -1668,8 +1719,45 @@ section[data-theme='dark']::after, section[data-theme='light']:not(.hero-sheet):
   position: relative;
   overflow: hidden;
   background: #0d0d0d;
+  /* Set by Shot() as a custom property so the desktop layout can drop the
+     fixed ratio and let the frame fill its column. */
+  aspect-ratio: var(--aspect);
 }
 .work-frame-img { object-fit: cover; object-position: top center; }
+/* The whole screenshot is a mouse-only link; the visible "Visit site" link in
+   the copy stays the keyboard and screen-reader route. */
+.work-section .work-media-link {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: block;
+}
+
+/* Pointer parallax + glare: fine pointers only. The frame tilts toward the
+   cursor, the shot drifts the other way, and --mx/--my place the radial glare. */
+@media (hover: hover) and (pointer: fine) {
+  .work-section .work-case-media { perspective: 1400px; }
+  .work-section .work-media { transform-style: preserve-3d; }
+  .work-section .work-frame {
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+  .work-section .work-frame::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background: radial-gradient(
+      600px circle at var(--mx, 50%) var(--my, 50%),
+      rgba(255, 255, 255, 0.07),
+      transparent 60%
+    );
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--dur-base) var(--ease-sig);
+  }
+  .work-section .work-frame:hover::after { opacity: 1; }
+}
 
 .work-media-cap {
   display: flex;
@@ -1769,9 +1857,107 @@ section[data-theme='dark']::after, section[data-theme='light']:not(.hero-sheet):
 .work-tail-link svg { transition: transform var(--dur-base) var(--ease-sig); }
 .work-tail-link:hover svg { transform: translateX(0.18rem); }
 
+/* Progress rail: one tick per plate, fixed to the right edge. GSAP toggles
+   data-visible while the section is on screen and data-active per plate. */
+.work-section .work-progress { display: none; }
+
+@media (min-width: 1280px) and (min-height: 720px) {
+  .work-section .work-progress {
+    position: fixed;
+    top: 50%;
+    right: clamp(0.75rem, 1.6vw, 2rem);
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    transform: translateY(-50%);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity var(--dur-base) var(--ease-sig);
+  }
+  .work-section .work-progress[data-visible='true'] {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+  .work-section .work-progress-btn {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.55rem;
+    padding: 0.15rem 0;
+    border: 0;
+    background: none;
+    color: #fff;
+    opacity: 0.28;
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    font-variant-numeric: tabular-nums;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: opacity var(--dur-base) var(--ease-sig);
+  }
+  .work-section .work-progress-btn[data-active] { opacity: 1; }
+  .work-section .work-progress-btn:focus-visible {
+    outline: 1px solid #fff;
+    outline-offset: 3px;
+  }
+  /* The name floats out to the left of the tick so the rail stays narrow and
+     never covers the content it points at. */
+  .work-section .work-progress-name {
+    position: absolute;
+    top: 50%;
+    right: 100%;
+    margin-right: 0.6rem;
+    white-space: nowrap;
+    font-size: 0.625rem;
+    letter-spacing: 0.12em;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(0.4rem, -50%);
+    transition: opacity var(--dur-base) var(--ease-sig), transform var(--dur-base) var(--ease-sig);
+  }
+  /* Name on hover or focus only: pinned to the active tick it would sit on top of the screenshot at laptop widths. */
+  .work-section .work-progress-btn:hover .work-progress-name,
+  .work-section .work-progress-btn:focus-visible .work-progress-name {
+    opacity: 1;
+    transform: translate(0, -50%);
+  }
+  .work-section .work-progress-tick {
+    display: block;
+    width: 0.75rem;
+    height: 1px;
+    background: currentColor;
+    transition: width var(--dur-base) var(--ease-sig);
+  }
+  .work-section .work-progress-btn[data-active] .work-progress-tick { width: 1.75rem; }
+}
+/* Below 1700px the numbers would sit on the screenshot's edge: ticks only, the name still appears on hover. */
+@media (min-width: 1280px) and (max-width: 1699px) and (min-height: 720px) {
+  .work-section .work-progress { right: 0.6rem; }
+  .work-section .work-progress-num { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .work-section .work-progress,
+  .work-section .work-progress-btn,
+  .work-section .work-progress-name,
+  .work-section .work-progress-tick {
+    transition: none;
+  }
+}
+
 /* Screenshot reveal: the image wipes down and settles as its plate enters.
-   --enter is 1 under reduced motion, so the final state is the default. */
-@media (min-width: 768px) {
+   --enter is 1 under reduced motion, so the final state is the default. On the
+   desktop stack GSAP owns this, so the wipe only runs on the layouts without
+   the sticky stack (tablet, and short laptop screens). */
+@media (min-width: 768px) and (max-width: 1023px), (min-width: 1024px) and (max-height: 719px) {
   .work-shot { clip-path: inset(calc((1 - var(--enter, 1)) * 14%) 0 0 0); }
   .work-shot img { transform: scale(calc(1.08 - 0.08 * var(--enter, 1))); }
 }
@@ -1799,6 +1985,158 @@ section[data-theme='dark']::after, section[data-theme='light']:not(.hero-sheet):
   .work-tail {
     flex-direction: column;
     align-items: flex-start;
+  }
+}
+
+/* ── Desktop: each plate fills the monitor ────────────────────────────────
+   The cap was 1440px, which left ~240px of black on both sides of a 1920px
+   screen and shrank the frames. The plates now use the same 3.75vw side
+   gutter as the hero and a 2560px ceiling, and the inner plate becomes a
+   three-row grid (rail / spread / Next) so the screenshot can take all the
+   height that is left instead of sitting in a fixed-aspect box. Everything
+   here is scoped to .work-section: /work uses .work-head too. Placed before
+   the short-laptop block below, so 720-820px-tall screens keep its tighter
+   rhythm and type. Reduced motion keeps the old plate (auto height, fixed
+   aspect frames), hence no-preference on every rule below. */
+@media (min-width: 1024px) and (min-height: 720px) and (prefers-reduced-motion: no-preference) {
+  .work-section .work-head,
+  .work-section .work-case-inner,
+  .work-section .work-tail {
+    max-width: 2560px;
+    margin-inline: auto;
+    padding-inline: clamp(1.25rem, 3.75vw, 7.5rem);
+  }
+
+  .work-section .work-head-main {
+    grid-template-columns: minmax(0, 1fr) minmax(16rem, 24rem);
+  }
+  .work-section .work-heading {
+    max-width: 15ch;
+    font-size: clamp(2.5rem, 6.4vw, 9.5rem);
+  }
+
+  .work-section .work-case {
+    align-items: stretch;
+  }
+  .work-section .work-case-inner {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    height: 100%;
+  }
+
+  /* Rail on top, spread in the middle, Next at the bottom. */
+  .work-section .work-case-grid {
+    height: 100%;
+    min-height: 0;
+    align-items: stretch;
+    padding-top: clamp(1rem, 2vw, 2rem);
+  }
+  .work-section .work-case-foot {
+    margin-top: clamp(1rem, 2.2vw, 2rem);
+  }
+
+  .work-section .work-case-copy {
+    min-height: 0;
+  }
+  .work-section .work-copy {
+    min-height: 0;
+  }
+  /* Name and outcome hang from the top; the numbers, spec and actions sit on the
+     bottom of the plate, so the copy column uses the whole height. */
+  .work-section .work-case-copy {
+    display: flex;
+    flex-direction: column;
+  }
+  .work-section .work-copy { flex: 1 1 auto; }
+  .work-section .work-facts { margin-top: auto; }
+
+  /* Media column: figure -> frame -> body all flex, so the shot fills the
+     middle row instead of keeping its aspect ratio. */
+  .work-section .work-case-media {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .work-section .work-media {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .work-section .work-frame {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .work-section .work-frame-body {
+    flex: 1 1 0;
+    min-height: 0;
+    aspect-ratio: auto;
+  }
+  .work-section .work-media-cap { flex: none; }
+
+  /* Pair plates: A leads at the top-left, B overlaps the bottom-right.
+     [data-side='right'] mirrors the pair, as the base rules already do. */
+  .work-section .work-pair-stage {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding-bottom: 0;
+  }
+  .work-section .work-pair-a {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 80%;
+    height: 82%;
+  }
+  .work-section .work-pair-b {
+    width: 58%;
+    height: 58%;
+  }
+  .work-section .work-case[data-side='right'] .work-pair-a {
+    left: auto;
+    right: 0;
+  }
+  .work-section .work-case[data-side='right'] .work-pair-b {
+    right: auto;
+    left: 0;
+  }
+
+  /* Type grows with the viewport but never drops below the old desktop size. */
+  .work-section .work-name { font-size: clamp(2.35rem, 5.4vw, 9rem); }
+  .work-section .work-metric-value,
+  .work-section .work-plate-mark span { font-size: clamp(3rem, 6.2vw, 8.5rem); }
+  .work-section .work-outcome {
+    max-width: 42ch;
+    font-size: clamp(1.0625rem, 1.4vw, 1.8rem);
+    line-height: 1.55;
+  }
+  .work-section .work-spec dd { font-size: clamp(0.8125rem, 0.85vw, 1.05rem); }
+}
+
+/* Big monitors: shift every spread one step toward the media (the copy loses
+   a fraction), so the frame keeps at least ~58% of the content width. */
+@media (min-width: 1600px) and (min-height: 720px) and (prefers-reduced-motion: no-preference) {
+  .work-section .work-case[data-copy='5'] { --work-cols: minmax(0, 4fr) minmax(0, 8fr); }
+  .work-section .work-case[data-copy='6'] { --work-cols: minmax(0, 5fr) minmax(0, 7fr); }
+  .work-section .work-case[data-copy='7'] { --work-cols: minmax(0, 6fr) minmax(0, 6fr); }
+  .work-section .work-case[data-side='right'][data-copy='5'] { --work-cols: minmax(0, 8fr) minmax(0, 4fr); }
+  .work-section .work-case[data-side='right'][data-copy='6'] { --work-cols: minmax(0, 7fr) minmax(0, 5fr); }
+  .work-section .work-case[data-side='right'][data-copy='7'] { --work-cols: minmax(0, 6fr) minmax(0, 6fr); }
+}
+
+/* The small mono labels may grow a little once there is room, never past 14px. */
+@media (min-width: 1920px) and (min-height: 720px) and (prefers-reduced-motion: no-preference) {
+  .work-section .work-head-top,
+  .work-section .work-case-rail,
+  .work-section .work-media-cap,
+  .work-section .work-frame-bar,
+  .work-section .work-case-foot,
+  .work-section .work-metric-label,
+  .work-section .work-plate-mark small,
+  .work-section .work-spec dt {
+    font-size: 0.875rem;
   }
 }
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -9,8 +9,10 @@ import { SECTIONS } from '@/content/site';
 import { SplitHeading } from '@/components/ui/SplitHeading';
 import { FEATURED, PROJECTS, projectById, type FeaturedScene, type Project } from '@/content/projects';
 import { useScrollEngine } from '@/lib/useScrollEngine';
+import { sfx } from '@/lib/sound';
 import { ProjectVideo } from '@/components/ProjectVideo';
 import { Corners } from '@/components/ui/Corners';
+import { lenisInstance } from '@/lib/SmoothScroll';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -29,7 +31,7 @@ const SPREADS = [
   { side: 'left', copy: 5 },
 ] as const;
 
-/** True once the element is within about one viewport. Images mount then, not before. */
+/** True once the element is within about one viewport. Images switch to eager then, not before. */
 function useNear<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   const [near, setNear] = useState(false);
@@ -54,7 +56,10 @@ function useNear<T extends HTMLElement>() {
 /**
  * A screenshot in a print-plate frame: a mono caption bar, a sharp hairline
  * border, corner ticks, and a fixed aspect ratio so nothing shifts when the
- * image mounts. `work-shot` is the reveal target for useScrollEngine.
+ * image arrives. `work-shot` is the reveal target for useScrollEngine on the
+ * non-stack layouts; the image itself is always in the DOM (native lazy
+ * loading defers the request) so the desktop GSAP tweens always have a target.
+ * When the project has a link the whole frame is a mouse-only link.
  */
 function Shot({
   src,
@@ -64,6 +69,7 @@ function Shot({
   plate,
   meta,
   aspect,
+  link,
   className = '',
   bar = true,
 }: {
@@ -74,6 +80,7 @@ function Shot({
   plate: string;
   meta?: string;
   aspect: string;
+  link?: string;
   className?: string;
   bar?: boolean;
 }) {
@@ -85,19 +92,28 @@ function Shot({
           <span className="work-frame-meta">{meta ?? 'LIVE'}</span>
         </div>
       )}
-      <div className="work-shot work-frame-body" style={{ aspectRatio: aspect }}>
-        {near && (
-          <Image
-            src={src}
-            alt={alt}
-            fill
-            sizes={sizes}
-            quality={78}
-            loading="eager"
-            className="work-frame-img"
-          />
-        )}
+      <div className="work-shot work-frame-body" style={{ '--aspect': aspect } as React.CSSProperties}>
+        <Image
+          src={src}
+          alt={alt}
+          fill
+          sizes={sizes}
+          quality={78}
+          loading={near ? 'eager' : 'lazy'}
+          className="work-frame-img"
+        />
       </div>
+      {link && (
+        <a
+          className="work-media-link"
+          href={link}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-hidden="true"
+          tabIndex={-1}
+          data-cursor="view"
+        />
+      )}
       <Corners />
     </div>
   );
@@ -127,17 +143,18 @@ function SceneMedia({
             src={scene.shots[0]}
             alt={alt}
             near={near}
-            sizes="(min-width: 900px) 36vw, 82vw"
+            sizes="(min-width: 1600px) 50vw, (min-width: 900px) 40vw, 82vw"
             plate={plate}
             meta={host}
             aspect="16 / 10"
+            link={project.link}
           />
           <Shot
             className="work-pair-b"
             src={scene.shots[1] ?? scene.shots[0]}
             alt=""
             near={near}
-            sizes="(min-width: 900px) 24vw, 54vw"
+            sizes="(min-width: 1600px) 34vw, (min-width: 900px) 28vw, 54vw"
             plate={plate}
             aspect="16 / 10"
             bar={false}
@@ -158,10 +175,11 @@ function SceneMedia({
         src={scene.shots[0]}
         alt={alt}
         near={near}
-        sizes="(min-width: 900px) 52vw, 100vw"
+        sizes="(min-width: 1600px) 66vw, (min-width: 900px) 58vw, 100vw"
         plate={plate}
         meta={host}
         aspect={scene.template === 'device' ? '4 / 3' : '16 / 10'}
+        link={project.link}
       />
       <figcaption className="work-media-cap">
         <span>FIG. {pad(index + 1)} / {project.name}</span>
@@ -172,9 +190,19 @@ function SceneMedia({
 }
 
 function SceneCopy({ scene, project, index }: { scene: FeaturedScene; project: Project; index: number }) {
+  const words = project.name.split(/\s+/).filter(Boolean);
   return (
     <div className="work-copy">
-      <h3 className="work-name">{project.name}</h3>
+      <h3 className="work-name" aria-label={project.name}>
+        {words.map((word, i) => (
+          <Fragment key={`${word}-${i}`}>
+            <span className="work-word" aria-hidden="true">
+              <span>{word}</span>
+            </span>
+            {i < words.length - 1 ? ' ' : null}
+          </Fragment>
+        ))}
+      </h3>
       <p className="work-outcome">{scene.outcome}</p>
 
       <div className="work-facts">
@@ -243,6 +271,7 @@ function Scene({ scene, index, total }: { scene: FeaturedScene; index: number; t
       aria-label={`${project.name}, ${index + 1} of ${total}`}
     >
       <article className="work-case-inner">
+        <div aria-hidden className="work-case-dim" />
         <div className="work-case-rail">
           <span className="work-rail-index">
             {pad(index + 1)}
@@ -253,6 +282,7 @@ function Scene({ scene, index, total }: { scene: FeaturedScene; index: number; t
             <span>{project.year}</span>
             <span>{host}</span>
           </span>
+          <span aria-hidden className="work-rail-line" />
         </div>
 
         <div className="work-case-grid">
@@ -280,18 +310,22 @@ function Scene({ scene, index, total }: { scene: FeaturedScene; index: number; t
 /**
  * Selected Work, v3. Seven full-height editorial plates with alternating sides
  * and column ratios. On desktop each plate pins at the top and the next rises
- * over it, with a short GSAP scrub for depth; the plate height is fixed, so
- * the old caption clipping cannot return. Below 1024px it is a plain readable
- * list. Everything beyond the shortlist lives on /work.
+ * over it. GSAP owns the choreography there: the incoming frame wipes open
+ * while its shot settles, the name rises word by word, the copy staggers up,
+ * the outgoing plate recedes and dims, and the media tilts toward a fine
+ * pointer. Below 1024px (and under reduced motion) it is the plain readable
+ * list it has always been. Everything beyond the shortlist lives on /work.
  */
 export function WorkV2() {
+  const sectionRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLOListElement>(null);
+  const progressRef = useRef<HTMLElement>(null);
   const total = FEATURED.length;
 
-  // Scroll choreography for the desktop stack. CSS makes every plate sticky
-  // at the top (see the matching media query in globals.css), so each one
-  // holds the screen while the next rises over it. GSAP only scrubs the depth:
-  // the outgoing plate eases back, the incoming media and copy settle forward.
+  // Desktop stack choreography. CSS makes every plate sticky at the top (see
+  // the matching media query in globals.css), so each one holds the screen
+  // while the next rises over it. Everything below is scrubbed by ScrollTrigger
+  // and only touches transform, opacity, clip-path and custom properties.
   // Lenis drives ScrollTrigger from SmoothScroll, so the scrub stays in sync.
   useEffect(() => {
     const list = listRef.current;
@@ -299,52 +333,270 @@ export function WorkV2() {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
     gsap.registerPlugin(ScrollTrigger);
+
+    // Header ledger: count the big total up once, then restore the exact text.
+    const lead = sectionRef.current?.querySelector<HTMLElement>('.work-ledger-lead dd');
+    let leadText = '';
+    let countTrigger: ScrollTrigger | null = null;
+    let countTween: gsap.core.Tween | null = null;
+    if (lead) {
+      leadText = lead.textContent ?? '';
+      const value = Number(leadText.replace(/[^0-9.]/g, ''));
+      if (Number.isFinite(value) && value > 0) {
+        const counter = { value: 0 };
+        countTrigger = ScrollTrigger.create({
+          trigger: lead,
+          start: 'top 80%',
+          once: true,
+          onEnter: () => {
+            countTween = gsap.to(counter, {
+              value,
+              duration: 1.4,
+              ease: 'power3.out',
+              onUpdate: () => {
+                lead.textContent = String(Math.round(counter.value));
+              },
+              onComplete: () => {
+                lead.textContent = leadText;
+              },
+            });
+          },
+        });
+      }
+    }
+
     const mm = gsap.matchMedia();
+
     mm.add('(min-width: 1024px) and (min-height: 720px)', () => {
       const cases = gsap.utils.toArray<HTMLElement>('.work-case', list);
 
       cases.forEach((el, i) => {
-        const inner = el.querySelector<HTMLElement>('.work-case-inner');
-        const media = el.querySelector<HTMLElement>('.work-case-media');
-        const copy = el.querySelector<HTMLElement>('.work-case-copy');
-        if (!inner) return;
+        const frame = el.querySelector<HTMLElement>('.work-frame');
+        const img = el.querySelector<HTMLElement>('.work-frame-img');
+        const words = gsap.utils.toArray<HTMLElement>('.work-word > span', el);
+        const items = gsap.utils.toArray<HTMLElement>(
+          '.work-outcome, .work-facts, .work-spec > div, .work-actions',
+          el,
+        );
+        const railLine = el.querySelector<HTMLElement>('.work-rail-line');
 
-        if (media) {
-          gsap.fromTo(
-            media,
-            { y: 34 },
-            {
-              y: 0,
-              ease: 'none',
-              scrollTrigger: { trigger: el, start: 'top bottom', end: 'top 55%', scrub: 0.4 },
-            },
+        // Entrance: scrubbed from "top at 88%" to "top at 12%", so the plate is
+        // fully composed by the time it locks to the top of the screen.
+        const entrance = gsap.timeline({
+          scrollTrigger: { trigger: el, start: 'top 88%', end: 'top 12%', scrub: 0.9 },
+        });
+        if (frame) {
+          entrance.fromTo(
+            frame,
+            // px both ends so the tween interpolates cleanly; the -24px bleed at rest keeps the pair plate's offset
+            // shadow and the corner ticks from being sliced off by the clip.
+            { clipPath: 'inset(120px -24px -24px -24px)' },
+            { clipPath: 'inset(-24px -24px -24px -24px)', ease: 'power3.out', duration: 1 },
+            0,
           );
         }
-        if (copy) {
-          gsap.fromTo(
-            copy,
-            { y: 18 },
-            {
-              y: 0,
-              ease: 'none',
-              scrollTrigger: { trigger: el, start: 'top bottom', end: 'top 60%', scrub: 0.4 },
-            },
+        // Pair plates: the second screenshot slides in a beat after the first, from the side it overlaps.
+        const pairB = el.querySelector<HTMLElement>('.work-pair-b');
+        if (pairB) {
+          const fromRight = el.getAttribute('data-side') !== 'right';
+          entrance.fromTo(
+            pairB,
+            { x: fromRight ? 90 : -90, y: 60, opacity: 0 },
+            { x: 0, y: 0, opacity: 1, ease: 'power3.out', duration: 1 },
+            0.28,
+          );
+        }
+        if (img) {
+          entrance.fromTo(
+            img,
+            { scale: 1.22, yPercent: 6 },
+            { scale: 1, yPercent: 0, ease: 'power2.out', duration: 1 },
+            0,
+          );
+        }
+        if (words.length) {
+          entrance.fromTo(
+            words,
+            { yPercent: 115 },
+            { yPercent: 0, ease: 'power4.out', duration: 0.9, stagger: 0.08 },
+            0.08,
+          );
+        }
+        if (items.length) {
+          entrance.fromTo(
+            items,
+            { y: 32, opacity: 0 },
+            { y: 0, opacity: 1, ease: 'power3.out', duration: 0.8, stagger: 0.07 },
+            0.12,
+          );
+        }
+        if (railLine) {
+          entrance.fromTo(
+            railLine,
+            { scaleX: 0 },
+            { scaleX: 1, ease: 'power3.out', duration: 0.9 },
+            0,
           );
         }
 
-        // The next plate is the timer for this one's exit: its top travels from
-        // the bottom of the viewport to the top, exactly one plate of scroll.
+        // Exit: the next plate is the timer. Its top travels from the bottom of
+        // the viewport to the top, exactly one plate of scroll. The inner recedes
+        // and the dim overlay darkens it; no filter, no opacity on the inner.
         const next = cases[i + 1];
-        if (next) {
-          gsap.to(inner, {
-            y: -28,
-            scale: 0.95,
-            opacity: 0.42,
-            ease: 'none',
-            scrollTrigger: { trigger: next, start: 'top bottom', end: 'top top', scrub: 0.4 },
+        const inner = el.querySelector<HTMLElement>('.work-case-inner');
+        const dim = el.querySelector<HTMLElement>('.work-case-dim');
+        if (next && inner) {
+          const exit = gsap.timeline({
+            scrollTrigger: { trigger: next, start: 'top bottom', end: 'top top', scrub: 0.9 },
           });
+          exit.to(inner, { scale: 0.9, yPercent: -3, transformOrigin: '50% 0%', ease: 'none' }, 0);
+          if (dim) exit.to(dim, { opacity: 0.7, ease: 'none' }, 0);
         }
       });
+    });
+
+    // Pointer parallax: fine pointers only. quickTo keeps the tilt on a short
+    // eased spring; the image drifts the opposite way and --mx/--my drive the
+    // radial glare painted by .work-frame::after.
+    mm.add('(min-width: 1024px) and (min-height: 720px) and (hover: hover) and (pointer: fine)', () => {
+      const clamp = gsap.utils.clamp(-1, 1);
+      const cleanups: Array<() => void> = [];
+
+      gsap.utils.toArray<HTMLElement>('.work-case', list).forEach((el) => {
+        const media = el.querySelector<HTMLElement>('.work-media');
+        const frame = el.querySelector<HTMLElement>('.work-frame');
+        const img = el.querySelector<HTMLElement>('.work-frame-img');
+        if (!media || !frame) return;
+
+        const rotY = gsap.quickTo(frame, 'rotationY', { duration: 0.7, ease: 'power3.out' });
+        const rotX = gsap.quickTo(frame, 'rotationX', { duration: 0.7, ease: 'power3.out' });
+        const imgX = img ? gsap.quickTo(img, 'x', { duration: 0.7, ease: 'power3.out' }) : null;
+        const imgY = img ? gsap.quickTo(img, 'y', { duration: 0.7, ease: 'power3.out' }) : null;
+
+        const onMove = (e: PointerEvent) => {
+          if (e.pointerType !== 'mouse') return;
+          const r = media.getBoundingClientRect();
+          if (!r.width || !r.height) return;
+          const nx = clamp(((e.clientX - r.left) / r.width) * 2 - 1);
+          const ny = clamp(((e.clientY - r.top) / r.height) * 2 - 1);
+          rotY(-nx * 3);
+          rotX(-ny * 2);
+          imgX?.(-nx * 14);
+          imgY?.(-ny * 14);
+          frame.style.setProperty('--mx', `${(nx + 1) * 50}%`);
+          frame.style.setProperty('--my', `${(ny + 1) * 50}%`);
+        };
+        const onLeave = () => {
+          rotY(0);
+          rotX(0);
+          imgX?.(0);
+          imgY?.(0);
+          frame.style.setProperty('--mx', '50%');
+          frame.style.setProperty('--my', '50%');
+        };
+
+        media.addEventListener('pointermove', onMove, { passive: true });
+        media.addEventListener('pointerleave', onLeave);
+        cleanups.push(() => {
+          media.removeEventListener('pointermove', onMove);
+          media.removeEventListener('pointerleave', onLeave);
+          gsap.killTweensOf(frame, 'rotationY,rotationX');
+          gsap.set(frame, { rotationY: 0, rotationX: 0 });
+        });
+      });
+
+      return () => cleanups.forEach((fn) => fn());
+    });
+
+    return () => {
+      countTween?.kill();
+      countTrigger?.kill();
+      if (lead) lead.textContent = leadText;
+      mm.revert();
+    };
+  }, []);
+
+  // Progress rail. It only appears while the section is on screen and marks the
+  // plate crossing the middle of the viewport. Attribute writes only, so no
+  // React re-renders; reduced-motion visitors get it static (CSS drops the
+  // transitions) and the click still lands on the right plate.
+  useEffect(() => {
+    const list = listRef.current;
+    const nav = progressRef.current;
+    const section = sectionRef.current;
+    if (!list || !nav || !section) return;
+
+    gsap.registerPlugin(ScrollTrigger);
+    const mm = gsap.matchMedia();
+
+    mm.add('(min-width: 1280px) and (min-height: 720px)', () => {
+      const plates = gsap.utils.toArray<HTMLElement>('.work-case', list);
+      const buttons = gsap.utils.toArray<HTMLButtonElement>('.work-progress-btn', nav);
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      const show = (on: boolean) => nav.setAttribute('data-visible', on ? 'true' : 'false');
+      const box = section.getBoundingClientRect();
+      show(box.top <= window.innerHeight * 0.55 && box.bottom >= window.innerHeight * 0.45);
+
+      ScrollTrigger.create({
+        trigger: section,
+        start: 'top 55%',
+        end: 'bottom 45%',
+        onToggle: (self) => show(self.isActive),
+        onRefresh: (self) => show(self.isActive),
+      });
+
+      plates.forEach((plate, i) => {
+        const btn = buttons[i];
+        if (!btn) return;
+        const mark = (active: boolean) => {
+          btn.toggleAttribute('data-active', active);
+          if (active) {
+            buttons.forEach((b) => {
+              if (b !== btn) b.removeAttribute('aria-current');
+            });
+            btn.setAttribute('aria-current', 'true');
+          } else {
+            btn.removeAttribute('aria-current');
+          }
+        };
+        ScrollTrigger.create({
+          trigger: plate,
+          start: 'top 55%',
+          end: 'bottom 55%',
+          // A sheet turns over as a new plate takes the screen. Silent on load and refresh, and quiet during the
+          // rail's own long jumps (the cue is also rate-limited by the engine).
+          onToggle: (self) => {
+            mark(self.isActive);
+            if (self.isActive && !sfx.isQuiet()) sfx.play('section');
+          },
+          onRefresh: (self) => mark(self.isActive),
+        });
+      });
+
+      const onClick = (e: MouseEvent) => {
+        const btn = (e.target as Element | null)?.closest<HTMLButtonElement>('.work-progress-btn');
+        if (!btn) return;
+        const index = Number(btn.dataset.index);
+        const plate = plates[index];
+        if (!plate) return;
+        // Every plate is sticky, so once it has been passed its own rect says top 0 and scrolling "to" it goes
+        // nowhere. Work from the list instead: plate i sits i plate-heights below the top of the list.
+        const top = list.getBoundingClientRect().top + window.scrollY + index * plate.offsetHeight;
+        sfx.quiet(1900);
+        if (lenisInstance) lenisInstance.scrollTo(top, { duration: 1.5 });
+        else window.scrollTo({ top, behavior: reduced ? 'auto' : 'smooth' });
+      };
+      nav.addEventListener('click', onClick);
+
+      return () => {
+        nav.removeEventListener('click', onClick);
+        nav.removeAttribute('data-visible');
+        buttons.forEach((b) => {
+          b.removeAttribute('data-active');
+          b.removeAttribute('aria-current');
+        });
+      };
     });
 
     return () => mm.revert();
@@ -358,7 +610,7 @@ export function WorkV2() {
   ];
 
   return (
-    <section id="work" aria-labelledby="work-heading" data-theme="dark" className="work-section">
+    <section ref={sectionRef} id="work" aria-labelledby="work-heading" data-theme="dark" className="work-section">
       <header className="work-head">
         <div className="work-head-top">
           <span className="work-head-label">
@@ -396,6 +648,29 @@ export function WorkV2() {
           <Scene key={scene.id} scene={scene} index={i} total={total} />
         ))}
       </ol>
+
+      <nav ref={progressRef} className="work-progress" aria-label="Selected work" data-visible="false">
+        {FEATURED.map((scene, i) => {
+          const project = projectById(scene.id);
+          return (
+            <button
+              key={scene.id}
+              type="button"
+              className="work-progress-btn"
+              data-index={i}
+              aria-label={`Plate ${pad(i + 1)}: ${project?.name ?? scene.id}`}
+            >
+              <span aria-hidden className="work-progress-name">
+                {project?.name}
+              </span>
+              <span aria-hidden className="work-progress-num">
+                {pad(i + 1)}
+              </span>
+              <span aria-hidden className="work-progress-tick" />
+            </button>
+          );
+        })}
+      </nav>
 
       <footer className="work-tail">
         <p className="work-tail-copy">
