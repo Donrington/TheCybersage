@@ -8,7 +8,6 @@ import { ArrowUpRight, ArrowRight } from 'lucide-react';
 import { SECTIONS } from '@/content/site';
 import { SplitHeading } from '@/components/ui/SplitHeading';
 import { FEATURED, PROJECTS, projectById, type FeaturedScene, type Project } from '@/content/projects';
-import { useScrollEngine } from '@/lib/useScrollEngine';
 import { sfx } from '@/lib/sound';
 import { ProjectVideo } from '@/components/ProjectVideo';
 import { Corners } from '@/components/ui/Corners';
@@ -56,9 +55,8 @@ function useNear<T extends HTMLElement>() {
 /**
  * A screenshot in a print-plate frame: a mono caption bar, a sharp hairline
  * border, corner ticks, and a fixed aspect ratio so nothing shifts when the
- * image arrives. `work-shot` is the reveal target for useScrollEngine on the
- * non-stack layouts; the image itself is always in the DOM (native lazy
- * loading defers the request) so the desktop GSAP tweens always have a target.
+ * image arrives. The image itself is always in the DOM (native lazy loading
+ * defers the request) so the GSAP tweens always have a target.
  * When the project has a link the whole frame is a mouse-only link.
  */
 function Shot({
@@ -254,7 +252,6 @@ function SceneCopy({ scene, project, index }: { scene: FeaturedScene; project: P
 function Scene({ scene, index, total }: { scene: FeaturedScene; index: number; total: number }) {
   const project = projectById(scene.id);
   const [ref, near] = useNear<HTMLLIElement>();
-  useScrollEngine(ref, { prop: '--enter', range: 'enter' });
 
   if (!project) return null;
 
@@ -313,8 +310,10 @@ function Scene({ scene, index, total }: { scene: FeaturedScene; index: number; t
  * over it. GSAP owns the choreography there: the incoming frame wipes open
  * while its shot settles, the name rises word by word, the copy staggers up,
  * the outgoing plate recedes and dims, and the media tilts toward a fine
- * pointer. Below 1024px (and under reduced motion) it is the plain readable
- * list it has always been. Everything beyond the shortlist lives on /work.
+ * pointer. Phones, tablets and short laptops get the same stack, pinned by the
+ * plate's bottom instead of its top, with one entrance per stacked block.
+ * Under reduced motion it is the plain readable list it has always been.
+ * Everything beyond the shortlist lives on /work.
  */
 export function WorkV2() {
   const sectionRef = useRef<HTMLElement>(null);
@@ -455,6 +454,150 @@ export function WorkV2() {
       });
     });
 
+    // Phones, tablets and short laptops: the plate is a tall column, so CSS
+    // pins it by its bottom (top = 100svh - plate height) and the next one
+    // slides over it. Copy and media are stacked here, so each block gets its
+    // own scrubbed entrance instead of one trigger for the whole plate.
+    mm.add('(max-width: 1023px), (max-height: 719px)', () => {
+      const cases = gsap.utils.toArray<HTMLElement>('.work-case', list);
+      const observers: ResizeObserver[] = [];
+
+      // --plate-h lets CSS align the bottom of a tall plate with the bottom of
+      // the screen while it is pinned. Images and fonts change the height after
+      // mount, so the plate is measured and kept current.
+      const measure = (el: HTMLElement) => {
+        el.style.setProperty('--plate-h', `${el.offsetHeight}px`);
+      };
+      cases.forEach((el) => {
+        measure(el);
+        if (typeof ResizeObserver !== 'undefined') {
+          const ro = new ResizeObserver(() => measure(el));
+          ro.observe(el);
+          observers.push(ro);
+        }
+      });
+
+      cases.forEach((el, i) => {
+        const rail = el.querySelector<HTMLElement>('.work-case-rail');
+        const railLine = el.querySelector<HTMLElement>('.work-rail-line');
+        const copy = el.querySelector<HTMLElement>('.work-case-copy');
+        const media = el.querySelector<HTMLElement>('.work-case-media');
+        const frame = el.querySelector<HTMLElement>('.work-frame');
+        const img = el.querySelector<HTMLElement>('.work-frame-img');
+        const words = gsap.utils.toArray<HTMLElement>('.work-word > span', el);
+        const items = gsap.utils.toArray<HTMLElement>(
+          '.work-outcome, .work-facts, .work-spec > div, .work-actions',
+          el,
+        );
+
+        if (rail && railLine) {
+          gsap.fromTo(
+            railLine,
+            { scaleX: 0 },
+            {
+              scaleX: 1,
+              ease: 'power3.out',
+              transformOrigin: 'left center',
+              scrollTrigger: { trigger: rail, start: 'top 94%', end: 'top 72%', scrub: 0.8 },
+            },
+          );
+        }
+
+        // Copy: the name rises out of its masks, then the outcome, facts, spec
+        // rows and actions stagger up.
+        if (copy) {
+          const entrance = gsap.timeline({
+            scrollTrigger: { trigger: copy, start: 'top 90%', end: 'top 42%', scrub: 0.8 },
+          });
+          if (words.length) {
+            entrance.fromTo(
+              words,
+              { yPercent: 115 },
+              { yPercent: 0, ease: 'power4.out', duration: 0.9, stagger: 0.08 },
+              0,
+            );
+          }
+          if (items.length) {
+            entrance.fromTo(
+              items,
+              { y: 28, opacity: 0 },
+              { y: 0, opacity: 1, ease: 'power3.out', duration: 0.8, stagger: 0.07 },
+              0.12,
+            );
+          }
+        }
+
+        // Media: the frame wipes open (px at both ends so it interpolates and
+        // the -24px bleed keeps shadows and corner ticks), the shot settles, and
+        // a pair plate's second frame slides in from the side it overlaps.
+        if (media) {
+          const entrance = gsap.timeline({
+            scrollTrigger: { trigger: media, start: 'top 92%', end: 'top 50%', scrub: 0.8 },
+          });
+          if (frame) {
+            entrance.fromTo(
+              frame,
+              { clipPath: 'inset(80px -24px -24px -24px)' },
+              { clipPath: 'inset(-24px -24px -24px -24px)', ease: 'power3.out', duration: 1 },
+              0,
+            );
+          }
+          const pairB = el.querySelector<HTMLElement>('.work-pair-b');
+          if (pairB) {
+            const fromRight = el.getAttribute('data-side') !== 'right';
+            entrance.fromTo(
+              pairB,
+              { x: fromRight ? 60 : -60, y: 40, opacity: 0 },
+              { x: 0, y: 0, opacity: 1, ease: 'power3.out', duration: 1 },
+              0.2,
+            );
+          }
+          if (img) {
+            entrance.fromTo(
+              img,
+              { scale: 1.2, yPercent: 5 },
+              { scale: 1, yPercent: 0, ease: 'power2.out', duration: 1 },
+              0,
+            );
+
+            // Parallax on px y so the shot keeps drifting as it crosses the
+            // screen without fighting the entrance's scale/yPercent.
+            gsap.fromTo(
+              img,
+              { y: 20 },
+              {
+                y: -20,
+                ease: 'none',
+                scrollTrigger: { trigger: media, start: 'top bottom', end: 'bottom top', scrub: 0.6 },
+              },
+            );
+          }
+        }
+
+        // Exit: the next plate is the timer. The outgoing plate is pinned by its
+        // bottom, so it recedes from that edge and dims under the incoming one.
+        const next = cases[i + 1];
+        const inner = el.querySelector<HTMLElement>('.work-case-inner');
+        const dim = el.querySelector<HTMLElement>('.work-case-dim');
+        if (next && inner) {
+          const exit = gsap.timeline({
+            scrollTrigger: { trigger: next, start: 'top bottom', end: 'top 15%', scrub: 0.8 },
+          });
+          exit.to(
+            inner,
+            { scale: 0.94, yPercent: -2, transformOrigin: '50% 100%', ease: 'none' },
+            0,
+          );
+          if (dim) exit.to(dim, { opacity: 0.65, ease: 'none' }, 0);
+        }
+      });
+
+      return () => {
+        observers.forEach((ro) => ro.disconnect());
+        cases.forEach((el) => el.style.removeProperty('--plate-h'));
+      };
+    });
+
     // Pointer parallax: fine pointers only. quickTo keeps the tilt on a short
     // eased spring; the image drifts the opposite way and --mx/--my drive the
     // radial glare painted by .work-frame::after.
@@ -519,7 +662,9 @@ export function WorkV2() {
   // Progress rail. It only appears while the section is on screen and marks the
   // plate crossing the middle of the viewport. Attribute writes only, so no
   // React re-renders; reduced-motion visitors get it static (CSS drops the
-  // transitions) and the click still lands on the right plate.
+  // transitions) and the click still lands on the right plate. The triggers run
+  // at every size: below 1280px the rail is a passive tick indicator (see
+  // globals.css), so the click handler simply cannot fire there.
   useEffect(() => {
     const list = listRef.current;
     const nav = progressRef.current;
@@ -529,7 +674,7 @@ export function WorkV2() {
     gsap.registerPlugin(ScrollTrigger);
     const mm = gsap.matchMedia();
 
-    mm.add('(min-width: 1280px) and (min-height: 720px)', () => {
+    mm.add('(min-width: 0px)', () => {
       const plates = gsap.utils.toArray<HTMLElement>('.work-case', list);
       const buttons = gsap.utils.toArray<HTMLButtonElement>('.work-progress-btn', nav);
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -546,33 +691,35 @@ export function WorkV2() {
         onRefresh: (self) => show(self.isActive),
       });
 
-      plates.forEach((plate, i) => {
-        const btn = buttons[i];
-        if (!btn) return;
-        const mark = (active: boolean) => {
-          btn.toggleAttribute('data-active', active);
-          if (active) {
-            buttons.forEach((b) => {
-              if (b !== btn) b.removeAttribute('aria-current');
-            });
-            btn.setAttribute('aria-current', 'true');
-          } else {
-            btn.removeAttribute('aria-current');
-          }
-        };
-        ScrollTrigger.create({
-          trigger: plate,
-          start: 'top 55%',
-          end: 'bottom 55%',
-          // A sheet turns over as a new plate takes the screen. Silent on load and refresh, and quiet during the
-          // rail's own long jumps (the cue is also rate-limited by the engine).
-          onToggle: (self) => {
-            mark(self.isActive);
-            if (self.isActive && !sfx.isQuiet()) sfx.play('section');
-          },
-          onRefresh: (self) => mark(self.isActive),
-        });
-      });
+      // Which plate is current: watch a thin band at 55% of the screen. Stacked plates stay pinned behind the one
+      // covering them, so several can cross the band at once; the highest index is always the one on top. This does
+      // not depend on trigger windows measured on sticky elements (those drifted on tall, phone-height plates).
+      const crossing = new Set<number>();
+      let current = -1;
+      const io = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            const i = plates.indexOf(entry.target as HTMLElement);
+            if (i < 0) return;
+            if (entry.isIntersecting) crossing.add(i);
+            else crossing.delete(i);
+          });
+          const next = crossing.size ? Math.max(...crossing) : -1;
+          if (next === current) return;
+          const previous = current;
+          current = next;
+          buttons.forEach((btn, i) => {
+            btn.toggleAttribute('data-active', i === next);
+            if (i === next) btn.setAttribute('aria-current', 'true');
+            else btn.removeAttribute('aria-current');
+          });
+          // A sheet turns over as a new plate takes the screen: plate to plate only (silent on load and when the
+          // section is entered), and quiet during the rail's own long jumps. The engine rate-limits it as well.
+          if (previous >= 0 && next >= 0 && !sfx.isQuiet()) sfx.play('section');
+        },
+        { rootMargin: '-55% 0px -44% 0px' },
+      );
+      plates.forEach((plate) => io.observe(plate));
 
       const onClick = (e: MouseEvent) => {
         const btn = (e.target as Element | null)?.closest<HTMLButtonElement>('.work-progress-btn');
@@ -581,8 +728,9 @@ export function WorkV2() {
         const plate = plates[index];
         if (!plate) return;
         // Every plate is sticky, so once it has been passed its own rect says top 0 and scrolling "to" it goes
-        // nowhere. Work from the list instead: plate i sits i plate-heights below the top of the list.
-        const top = list.getBoundingClientRect().top + window.scrollY + index * plate.offsetHeight;
+        // nowhere. Work from the list instead: plate i sits below the plates above it, from the top of the list.
+        const above = plates.slice(0, index).reduce((sum, el) => sum + el.offsetHeight, 0);
+        const top = list.getBoundingClientRect().top + window.scrollY + above;
         sfx.quiet(1900);
         if (lenisInstance) lenisInstance.scrollTo(top, { duration: 1.5 });
         else window.scrollTo({ top, behavior: reduced ? 'auto' : 'smooth' });
@@ -590,6 +738,7 @@ export function WorkV2() {
       nav.addEventListener('click', onClick);
 
       return () => {
+        io.disconnect();
         nav.removeEventListener('click', onClick);
         nav.removeAttribute('data-visible');
         buttons.forEach((b) => {
