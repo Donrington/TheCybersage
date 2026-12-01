@@ -12,27 +12,42 @@ import { prefersReducedMotion } from '@/lib/motion';
  * about three seconds once painting stops. The loop runs only while there is
  * paint on screen, and never off-screen. Reduced motion: outline only.
  *
- * Geometry is fixed in viewBox units (font-size 100, text stretched to
- * TEXT_W with textLength), and the canvas reproduces the same stretch with a
- * horizontal scale, so fill and outline line up at any width.
+ * Two shapes. "line" is the single word across the full width. "stack" is
+ * CYBER over SAGE, each line fitted to the same width, for phones, where one
+ * line would leave letters about 40px tall. The font size is chosen from the
+ * measured width of the word in Satoshi Black (CYBERSAGE 6.08em, CYBER 3.375em,
+ * SAGE 2.71em) so the letters keep their natural proportions; textLength only
+ * absorbs the small remainder (and stretches SAGE to the width of CYBER).
+ *
+ * Geometry is fixed in viewBox units and the canvas reproduces the same
+ * stretch with a horizontal scale per line, so fill and outline line up at
+ * any width.
  */
 
-const WORD = 'CYBERSAGE';
 const VB_W = 1000;
-const VB_H = 150;
 const TEXT_X = 10;
 const TEXT_W = 980;
-const BASELINE = 112;
-const FONT_SIZE = 100;
-const CAP = BASELINE - 72; // Satoshi cap height ≈ 0.72em
-const FONT = `900 ${FONT_SIZE}px Satoshi, system-ui, sans-serif`;
+const CAP_EM = 0.74; // Satoshi Black cap height, measured: 74px at 100px
+const WEIGHT_FONT = (size: number) => `900 ${size}px Satoshi, system-ui, sans-serif`;
+
+const GEO = {
+  line: { words: ['CYBERSAGE'], size: 161, vbH: 146, baselines: [125] },
+  stack: { words: ['CYBER', 'SAGE'], size: 290, vbH: 493, baselines: [221, 472] },
+} as const;
+
+export type WordmarkVariant = keyof typeof GEO;
+
+/** Outline thickness in viewBox units: about 2px at 1776px wide for the line, about 1px at 350px for the stack. */
+const RING: Record<WordmarkVariant, number> = { line: 1.1, stack: 2.9 };
 
 const HOLD_MS = 500; // paint stays solid this long after the last dab
 const FADE_MS = 2500; // then decays to nothing over this long
 
-export function InkWordmark({ className }: { className?: string }) {
+export function InkWordmark({ className, variant = 'line' }: { className?: string; variant?: WordmarkVariant }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const geo = GEO[variant];
+  const cap = CAP_EM * geo.size;
 
   useEffect(() => {
     const host = hostRef.current;
@@ -43,8 +58,11 @@ export function InkWordmark({ className }: { className?: string }) {
     const mctx = mask.getContext('2d');
     if (!ctx || !mctx) return;
 
+    const font = WEIGHT_FONT(geo.size);
+    const dabFraction = 0.54 * (CAP_EM * geo.size / geo.vbH); // a dab is about half a cap height
+
     let scale = 1; // canvas px per viewBox unit
-    let stretch = 1; // textLength squeeze, reproduced in canvas
+    let stretch: number[] = geo.words.map(() => 1); // per-line textLength squeeze, reproduced in canvas
     let raf = 0;
     let inView = false;
     let lastPaint = 0;
@@ -58,8 +76,8 @@ export function InkWordmark({ className }: { className?: string }) {
       canvas.width = mask.width = Math.max(1, Math.round(r.width * dpr));
       canvas.height = mask.height = Math.max(1, Math.round(r.height * dpr));
       scale = canvas.width / VB_W;
-      ctx.font = FONT;
-      stretch = TEXT_W / Math.max(1, ctx.measureText(WORD).width);
+      ctx.font = font;
+      stretch = geo.words.map((w) => TEXT_W / Math.max(1, ctx.measureText(w).width));
       painted = false;
       mctx.clearRect(0, 0, mask.width, mask.height);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -90,7 +108,7 @@ export function InkWordmark({ className }: { className?: string }) {
       const k = canvas.width / r.width;
       const x = (clientX - r.left) * k;
       const y = (clientY - r.top) * k;
-      const size = canvas.height * 0.26;
+      const size = canvas.height * dabFraction;
       mctx.globalCompositeOperation = 'source-over';
       if (burst) {
         for (let i = 0; i < 6; i++) dab(x + (Math.random() - 0.5) * size * 2.4, y + (Math.random() - 0.5) * size, size);
@@ -125,12 +143,14 @@ export function InkWordmark({ className }: { className?: string }) {
       }
       ctx.globalCompositeOperation = 'source-over';
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.save();
-      ctx.setTransform(scale * stretch, 0, 0, scale, TEXT_X * scale, BASELINE * scale);
-      ctx.font = FONT;
+      ctx.font = font;
       ctx.fillStyle = '#F5F5F3';
-      ctx.fillText(WORD, 0, 0);
-      ctx.restore();
+      geo.words.forEach((word, i) => {
+        ctx.save();
+        ctx.setTransform(scale * stretch[i], 0, 0, scale, TEXT_X * scale, geo.baselines[i] * scale);
+        ctx.fillText(word, 0, 0);
+        ctx.restore();
+      });
       ctx.globalCompositeOperation = 'destination-in';
       ctx.drawImage(mask, 0, 0);
       if (inView) raf = requestAnimationFrame(frame);
@@ -177,34 +197,52 @@ export function InkWordmark({ className }: { className?: string }) {
       host.removeEventListener('pointerleave', onLeave);
       host.removeEventListener('pointerdown', onDown);
     };
-  }, []);
+  }, [geo]);
 
   const ticks = Array.from({ length: 21 }, (_, i) => TEXT_X + (TEXT_W / 20) * i);
+  const last = geo.baselines[geo.baselines.length - 1];
 
   return (
-    <div ref={hostRef} className={`relative select-none ${className ?? ''}`} style={{ aspectRatio: `${VB_W} / ${VB_H}` }}>
+    <div ref={hostRef} className={`relative select-none ${className ?? ''}`} style={{ aspectRatio: `${VB_W} / ${geo.vbH}` }}>
       <p className="sr-only">Cybersage</p>
-      <svg viewBox={`0 0 ${VB_W} ${VB_H}`} className="absolute inset-0 h-full w-full" aria-hidden fill="none">
-        {/* Construction lines: cap height and baseline, with a ruler of ticks. */}
-        <g stroke="rgba(255,255,255,0.14)" strokeWidth={1} vectorEffect="non-scaling-stroke">
-          <line x1={0} x2={VB_W} y1={CAP} y2={CAP} vectorEffect="non-scaling-stroke" />
-          <line x1={0} x2={VB_W} y1={BASELINE} y2={BASELINE} vectorEffect="non-scaling-stroke" />
+      <svg viewBox={`0 0 ${VB_W} ${geo.vbH}`} className="absolute inset-0 h-full w-full" aria-hidden fill="none">
+        {/* Construction lines: cap height and baseline of every line, and a ruler of ticks under the last one. */}
+        <g stroke="rgba(255,255,255,0.16)" strokeWidth={1} vectorEffect="non-scaling-stroke">
+          {geo.baselines.map((b) => (
+            <g key={b}>
+              <line x1={0} x2={VB_W} y1={b - cap} y2={b - cap} vectorEffect="non-scaling-stroke" />
+              <line x1={0} x2={VB_W} y1={b} y2={b} vectorEffect="non-scaling-stroke" />
+            </g>
+          ))}
           {ticks.map((x, i) => (
-            <line key={x} x1={x} x2={x} y1={BASELINE} y2={BASELINE + (i % 5 === 0 ? 14 : 7)} vectorEffect="non-scaling-stroke" />
+            <line key={x} x1={x} x2={x} y1={last} y2={last + (i % 5 === 0 ? 14 : 7)} vectorEffect="non-scaling-stroke" />
           ))}
         </g>
-        <text
-          x={TEXT_X}
-          y={BASELINE}
-          textLength={TEXT_W}
-          lengthAdjust="spacingAndGlyphs"
-          stroke="rgba(255,255,255,0.42)"
-          strokeWidth={1}
-          vectorEffect="non-scaling-stroke"
-          style={{ font: FONT }}
-        >
-          {WORD}
-        </text>
+        {/* The outline is the ring a dilated copy of the glyphs leaves outside the glyphs themselves. Stroking the text
+            instead would also draw the overlapping contours inside a variable font (bars in the B, hooks in the E and
+            G), which a bold stroke makes obvious. The ring is in viewBox units, so it scales with the wordmark. */}
+        <defs>
+          <filter id={`ink-ring-${variant}`} filterUnits="userSpaceOnUse" x={0} y={0} width={VB_W} height={geo.vbH} colorInterpolationFilters="sRGB">
+            <feMorphology in="SourceAlpha" operator="dilate" radius={RING[variant]} result="grown" />
+            <feComposite in="grown" in2="SourceAlpha" operator="out" result="ring" />
+            <feColorMatrix in="ring" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.72 0" />
+          </filter>
+        </defs>
+        {geo.words.map((word, i) => {
+          const common = {
+            x: TEXT_X,
+            y: geo.baselines[i],
+            textLength: TEXT_W,
+            lengthAdjust: 'spacingAndGlyphs' as const,
+            style: { font: WEIGHT_FONT(geo.size) },
+          };
+          return (
+            <g key={word}>
+              <text {...common} fill="rgba(255,255,255,0.05)">{word}</text>
+              <text {...common} fill="#fff" filter={`url(#ink-ring-${variant})`}>{word}</text>
+            </g>
+          );
+        })}
       </svg>
       <canvas ref={canvasRef} aria-hidden className="absolute inset-0 h-full w-full" />
     </div>

@@ -444,7 +444,7 @@ function FlipHeading({
       style={{
         fontFamily: 'Satoshi, system-ui, sans-serif',
         fontWeight: 900,
-        fontSize: 'clamp(2.5rem, 4.6vw, 5rem)',
+        fontSize: 'clamp(2.5rem, 4.9vw, 9rem)',
         letterSpacing: '-0.03em',
         lineHeight: 0.88,
         textTransform: 'uppercase',
@@ -462,14 +462,14 @@ function FlipHeading({
 
 function FooterCtaBlock({ onContact }: { onContact: () => void }) {
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[1fr_minmax(0,28rem)_1fr] items-center gap-10 lg:gap-8">
+    <div className="grid grid-cols-1 lg:grid-cols-[1fr_minmax(0,clamp(20rem,24vw,40rem))_1fr] items-center gap-10 lg:gap-8">
       <div className="order-1">
         <FlipHeading lines={['You Bring', 'The Brief.']} plainText="You Bring The Brief." align="left" />
       </div>
 
       <div className="order-3 lg:order-2 flex flex-col items-center gap-5">
         <div
-          className="relative w-full max-w-md border border-white/15"
+          className="relative w-full max-w-md border border-white/15 lg:max-w-none"
         >
           <p className="t-mono flex items-center justify-between border-b border-white/15 px-3 py-1.5 text-on-ink-3"><span>FIG. 99 · FINAL SHEET</span><span>+</span></p>
           <div className="relative aspect-[4/5] overflow-hidden lg:aspect-[3/2]">
@@ -712,12 +712,14 @@ export function Contact() {
             this was adapted from) — every other section on this site sizes
             itself from content + clamp-based padding, and breaking that
             convention here for one section would make it the odd one out. */}
-        <footer className="relative z-10 border-t border-white/6">
+        <footer className="relative z-10 flex flex-col border-t border-white/6 lg:min-h-svh">
+          {/* Edge to edge on the hero's 3.75vw gutter (2560px ceiling). On a tall desktop screen the footer is at least
+              one screen high and spreads its rows, with the wordmark sitting on the bottom edge. */}
           <div
-            className="max-w-360 mx-auto px-[clamp(1.25rem,5vw,5rem)] flex flex-col"
-            style={{ paddingTop: 'clamp(2rem,4vw,3rem)', paddingBottom: 'clamp(2rem,4vw,3rem)', gap: 'clamp(3.5rem,8vw,7rem)' }}
+            className="mx-auto flex w-full max-w-[2560px] flex-1 flex-col px-[clamp(1.25rem,3.75vw,7.5rem)] pb-[5.5rem] lg:justify-between lg:pb-[clamp(0.75rem,1.2vw,1.5rem)]"
+            style={{ paddingTop: 'clamp(2rem,4vw,3.5rem)', gap: 'clamp(3.5rem,6vw,7rem)' }}
           >
-                        <FooterCtaBlock onContact={() => setModal('message')} />
+            <FooterCtaBlock onContact={() => setModal('message')} />
 
             <motion.div
               initial={{ opacity: 0 }}
@@ -728,8 +730,10 @@ export function Contact() {
               <FooterBottomBar />
             </motion.div>
 
-            {/* Outline wordmark the cursor paints solid (Prompt 15). */}
-            <InkWordmark className="-mt-[clamp(1.5rem,4vw,4rem)] w-full" />
+            {/* Outline wordmark the cursor paints solid (Prompt 15). One line from 640px up; CYBER over SAGE below, so
+                the letters stay big on a phone. */}
+            <InkWordmark variant="stack" className="w-full sm:hidden" />
+            <InkWordmark variant="line" className="hidden w-full sm:block" />
           </div>
         </footer>
       </section>

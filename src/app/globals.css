@@ -1260,12 +1260,11 @@ section[data-theme='dark']::after, section[data-theme='light']:not(.hero-sheet):
 }
 
 /* ── Selected work: editorial plates ──────────────────────────────────────
-   Seven normal-flow spreads, one per screen on desktop. Nothing is sticky, so
-   no caption can be covered by the next plate. Copy and media alternate sides,
+   Seven spreads, one per screen on desktop. Copy and media alternate sides,
    the copy column cycles 5 -> 6 -> 7 fractions, and the composition is held
    together by hairlines, mono metadata and sharp print frames rather than
-   cards. --enter comes from useScrollEngine (forced to 1 under reduced
-   motion), and only the screenshot wipes and settles with it. */
+   cards. On every non-reduced layout each plate is sticky, so the next one
+   rises over it; GSAP owns the reveals (see WorkV2.tsx). */
 .work-section {
   position: relative;
   overflow-x: clip;
@@ -1442,6 +1441,33 @@ section[data-theme='dark']::after, section[data-theme='light']:not(.hero-sheet):
    covers, and a hairline catches the top edge. Only meaningful while stacked. */
 @media (min-width: 1024px) and (min-height: 720px) and (prefers-reduced-motion: no-preference) {
   .work-section .work-case {
+    box-shadow: 0 -60px 120px -40px rgba(0, 0, 0, 0.9);
+  }
+  .work-section .work-case::before {
+    content: '';
+    position: absolute;
+    inset: -1px 0 auto 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.32), transparent);
+    z-index: 2;
+    pointer-events: none;
+  }
+}
+
+/* Phones, tablets and short laptops: plates are tall columns (rail, copy,
+   media, Next footer), so they pin by their BOTTOM instead of their top.
+   --plate-h is measured per plate by WorkV2 and kept current with a
+   ResizeObserver; a plate shorter than the screen still pins at the top, a
+   taller one pins when its bottom reaches the bottom of the screen. svh, never
+   dvh, so the moving mobile toolbar cannot shift the pin. The depth cue matches
+   the desktop stack: a hairline catching the top edge and a long soft shadow
+   cast up onto the plate being covered. */
+@media (max-width: 1023px) and (prefers-reduced-motion: no-preference),
+  (max-height: 719px) and (prefers-reduced-motion: no-preference) {
+  .work-section .work-case {
+    position: sticky;
+    top: min(0px, calc(100svh - var(--plate-h, 100svh)));
+    background: #0a0a0a;
     box-shadow: 0 -60px 120px -40px rgba(0, 0, 0, 0.9);
   }
   .work-section .work-case::before {
@@ -1944,6 +1970,57 @@ section[data-theme='dark']::after, section[data-theme='light']:not(.hero-sheet):
   .work-section .work-progress { right: 0.6rem; }
   .work-section .work-progress-num { display: none; }
 }
+
+/* Phones, tablets and short screens: the same rail, reduced to a passive
+   indicator. Bare eight-pixel ticks on the right edge, no numbers, names,
+   taps or hover; the same data-visible fade, driven by the same triggers. */
+@media (max-width: 1279px), (max-height: 719px) {
+  .work-section .work-progress {
+    position: fixed;
+    top: 50%;
+    right: 3px;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    transform: translateY(-50%);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity var(--dur-base) var(--ease-sig);
+  }
+  .work-section .work-progress[data-visible='true'] {
+    opacity: 1;
+    visibility: visible;
+  }
+  .work-section .work-progress-btn {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #fff;
+    opacity: 0.28;
+    pointer-events: none;
+    transition: opacity var(--dur-base) var(--ease-sig);
+  }
+  .work-section .work-progress-btn[data-active] { opacity: 1; }
+  .work-section .work-progress-num,
+  .work-section .work-progress-name { display: none; }
+  .work-section .work-progress-tick {
+    display: block;
+    width: 8px;
+    height: 1px;
+    background: currentColor;
+    transition: width var(--dur-base) var(--ease-sig);
+  }
+  .work-section .work-progress-btn[data-active] .work-progress-tick { width: 16px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .work-section .work-progress,
   .work-section .work-progress-btn,
@@ -1953,14 +2030,8 @@ section[data-theme='dark']::after, section[data-theme='light']:not(.hero-sheet):
   }
 }
 
-/* Screenshot reveal: the image wipes down and settles as its plate enters.
-   --enter is 1 under reduced motion, so the final state is the default. On the
-   desktop stack GSAP owns this, so the wipe only runs on the layouts without
-   the sticky stack (tablet, and short laptop screens). */
-@media (min-width: 768px) and (max-width: 1023px), (min-width: 1024px) and (max-height: 719px) {
-  .work-shot { clip-path: inset(calc((1 - var(--enter, 1)) * 14%) 0 0 0); }
-  .work-shot img { transform: scale(calc(1.08 - 0.08 * var(--enter, 1))); }
-}
+/* GSAP now animates the screenshot on every non-reduced layout; reduced motion
+   keeps it untouched. */
 @media (prefers-reduced-motion: reduce) {
   .work-shot { clip-path: none; }
   .work-shot img { transform: none; }
