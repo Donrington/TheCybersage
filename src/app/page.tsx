@@ -20,6 +20,7 @@ import { Testimonials } from '@/components/Testimonials';
 import { FAQ } from '@/components/FAQ';
 import { PricingPromo } from '@/components/PricingPromo';
 import { Contact } from '@/components/Contact';
+import { SiteFooter } from '@/components/SiteFooter';
 import { BreathLine } from '@/components/BreathLine';
 import { Curtain } from '@/components/ui/Curtain';
 
@@ -90,6 +91,7 @@ export default function Home() {
           <Curtain from="#FFFFFF" />
           <Contact />
         </main>
+        <SiteFooter />
         <AIAssistant />
         <BackToTop />
       </SmoothScroll>
