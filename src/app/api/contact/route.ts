@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Resend } from 'resend';
 import fs from 'fs';
 import path from 'path';
+import { clientIp, escapeHtml, rateLimit, readJson, sameOrigin } from '@/lib/security';
 
 // Created per request: the constructor throws when the key is missing, which would fail `next build` on any
 // environment (a preview, a fresh project) that does not have RESEND_API_KEY set yet.
@@ -22,7 +23,12 @@ function readLogoB64(filename: string): string {
 const LOGO_HORIZONTAL = readLogoB64('cybersage_horizontal.png');
 const LOGO_ICON = readLogoB64('cybersage_icon.png');
 
-function emailTemplate({ name, email, message }: { name: string; email: string; message: string }) {
+// Every value from the form is escaped before it goes into the HTML, so nobody can put links, buttons or markup into
+// the email that lands in the inbox. The email is also validated, so the mailto: links can only be an address.
+function emailTemplate(raw: { name: string; email: string; message: string }) {
+  const name = escapeHtml(raw.name);
+  const email = escapeHtml(raw.email);
+  const message = escapeHtml(raw.message);
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -109,7 +115,7 @@ function emailTemplate({ name, email, message }: { name: string; email: string; 
               </p>
               <div style="border-left: 2px solid rgba(255,255,255,0.15); padding-left: 24px;">
                 <p style="font-size:15px; line-height:1.8; color:rgba(255,255,255,0.7); white-space:pre-line;">
-                  ${message.replace(/</g, '&lt;').replace(/>/g, '&gt;')}
+                  ${message}
                 </p>
               </div>
             </td>
@@ -173,37 +179,54 @@ function emailTemplate({ name, email, message }: { name: string; email: string; 
 </html>`;
 }
 
+const LIMITS = { name: 100, email: 200, message: 5000 };
+const EMAIL_RE = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,190}\.[a-z]{2,24}$/i;
+const fail = (status: number, error: string) => NextResponse.json({ error }, { status });
+
 export async function POST(req: NextRequest) {
   try {
-    const { name, email, message } = await req.json();
+    if (!sameOrigin(req)) return fail(403, 'Forbidden');
+    // 5 messages per 10 minutes per address is plenty for a real person.
+    if (!rateLimit(`contact:${clientIp(req)}`, 5, 10 * 60_000)) return fail(429, 'Too many messages. Try again later.');
 
-    if (!name || !email || !message) {
-      return NextResponse.json({ error: 'Missing fields' }, { status: 400 });
-    }
+    const body = await readJson(req, 16_000);
+    if (!body || typeof body !== 'object') return fail(400, 'Invalid request');
+    const { name, email, message, website } = body as Record<string, unknown>;
+
+    // Honeypot: a field people never see. Bots fill it; pretend it worked so they learn nothing.
+    if (typeof website === 'string' && website.trim() !== '') return NextResponse.json({ success: true });
+
+    if (typeof name !== 'string' || typeof email !== 'string' || typeof message !== 'string') return fail(400, 'Missing fields');
+    const n = name.trim(), e = email.trim(), m = message.trim();
+    if (!n || !e || !m) return fail(400, 'Missing fields');
+    if (n.length > LIMITS.name || e.length > LIMITS.email || m.length > LIMITS.message) return fail(400, 'Message too long');
+    if (!EMAIL_RE.test(e)) return fail(400, 'Invalid email');
 
     const resend = getResend();
-    if (!resend) {
-      console.error('Contact form: RESEND_API_KEY is not set');
-      return NextResponse.json({ error: 'Email service is not configured' }, { status: 503 });
+    const to = process.env.CONTACT_TO_EMAIL;
+    if (!resend || !to) {
+      console.error('Contact form: RESEND_API_KEY or CONTACT_TO_EMAIL is not set');
+      return fail(503, 'Email service is not configured');
     }
 
     const { error } = await resend.emails.send({
-      // Resend's shared sender (onboarding@resend.dev) only delivers to the
-      // account's own verified email until cybersage.dev is a verified
-      // sending domain. Switch `to` to hello@cybersage.dev once it is.
+      // Resend's shared sender (onboarding@resend.dev) only delivers to the account's own verified email until
+      // cybersage.dev is a verified sending domain. The destination lives in CONTACT_TO_EMAIL, not in the repo.
       from: 'Portfolio Contact <onboarding@resend.dev>',
-      to: 'abakwecarrington@gmail.com',
-      replyTo: email,
-      subject: `New message from ${name} — Portfolio`,
-      html: emailTemplate({ name, email, message }),
+      to,
+      replyTo: e,
+      // No line breaks in a header, and keep it short.
+      subject: `New message from ${n.replace(/[\r\n]+/g, ' ').slice(0, 80)}: Portfolio`,
+      html: emailTemplate({ name: n, email: e, message: m }),
     });
 
     if (error) {
-      return NextResponse.json({ error }, { status: 500 });
+      console.error('Contact form: send failed', error);
+      return fail(502, 'Could not send the message');
     }
-
     return NextResponse.json({ success: true });
   } catch (err) {
-    return NextResponse.json({ error: String(err) }, { status: 500 });
+    console.error('Contact form: unexpected error', err);
+    return fail(500, 'Something went wrong');
   }
 }
