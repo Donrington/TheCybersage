@@ -7,6 +7,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { SplitText } from 'gsap/SplitText';
 import { ArrowUpRight, X } from 'lucide-react';
 import dynamic from 'next/dynamic';
+import Image from 'next/image';
 import { useReducedMotion } from '@/lib/useReducedMotion';
 import { sfx } from '@/lib/sound';
 import { useSplitReveal } from '@/lib/useSplitReveal';
@@ -558,6 +559,34 @@ function FooterBottomBar() {
   );
 }
 
+/** The closing scene: the bridge picture runs edge to edge under the footer rows, with nothing laid over it. The one thing
+ *  on top is the CYBERSAGE wordmark, which sits in the empty sky of the picture (the top half is calm, so the outline
+ *  letters read cleanly and the cursor can still paint them solid).
+ *  The picture's sky is graded to the site ink (#0A0A0A) and its top edge fades into the footer, so there is no seam.
+ *  On a phone the picture is cropped taller (cover) so the bridge stays readable, and the wordmark stacks. */
+function FooterBridge() {
+  return (
+    <div className="footer-bridge relative mt-auto w-full overflow-hidden">
+      <Image
+        src="/footer/cybersage-bridge.webp"
+        alt=""
+        fill
+        sizes="100vw"
+        quality={85}
+        aria-hidden
+        draggable={false}
+        className="footer-bridge__img pointer-events-none select-none object-cover"
+      />
+      <div className="absolute inset-x-0 top-[1.75rem] sm:top-[7%]">
+        <div className="mx-auto w-full max-w-[2560px] px-[clamp(1.25rem,3.75vw,7.5rem)]">
+          <InkWordmark variant="stack" className="w-full sm:hidden" />
+          <InkWordmark variant="line" className="hidden w-full sm:block" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* ── Main section ─────────────────────────────────────────────────────────── */
 export function Contact() {
   const sectionRef   = useRef<HTMLElement>(null);
@@ -720,11 +749,11 @@ export function Contact() {
             itself from content + clamp-based padding, and breaking that
             convention here for one section would make it the odd one out. */}
         <footer className="relative z-10 flex flex-col border-t border-white/6 lg:min-h-svh">
-          {/* Edge to edge on the hero's 3.75vw gutter (2560px ceiling). On a tall desktop screen the footer is at least
-              one screen high and spreads its rows, with the wordmark sitting on the bottom edge. */}
+          {/* Rows sit on the hero's 3.75vw gutter (2560px ceiling). The bridge below is full bleed and pinned to the
+              bottom edge, so on a tall screen any spare height falls between the rows and the picture, in the same ink. */}
           <div
-            className="mx-auto flex w-full max-w-[2560px] flex-1 flex-col px-[clamp(1.25rem,3.75vw,7.5rem)] pb-[5.5rem] lg:justify-between lg:pb-[clamp(0.75rem,1.2vw,1.5rem)]"
-            style={{ paddingTop: 'clamp(2rem,4vw,3.5rem)', gap: 'clamp(3.5rem,6vw,7rem)' }}
+            className="mx-auto flex w-full max-w-[2560px] flex-col px-[clamp(1.25rem,3.75vw,7.5rem)]"
+            style={{ paddingTop: 'clamp(2rem,4vw,3.5rem)', paddingBottom: 'clamp(2rem,4vw,4rem)', gap: 'clamp(3.5rem,6vw,7rem)' }}
           >
             <FooterCtaBlock onContact={() => setModal('message')} />
 
@@ -736,12 +765,9 @@ export function Contact() {
               <FooterIndex />
               <FooterBottomBar />
             </motion.div>
-
-            {/* Outline wordmark the cursor paints solid (Prompt 15). One line from 640px up; CYBER over SAGE below, so
-                the letters stay big on a phone. */}
-            <InkWordmark variant="stack" className="w-full sm:hidden" />
-            <InkWordmark variant="line" className="hidden w-full sm:block" />
           </div>
+
+          <FooterBridge />
         </footer>
       </section>
 
