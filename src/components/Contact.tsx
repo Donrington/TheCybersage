@@ -165,6 +165,9 @@ function ContactModal({ intent, onClose }: { intent: 'message' | 'call'; onClose
     onClose();
   };
 
+  // Honeypot: off-screen, not tabbable, ignored by people and autofill; bots that fill every field reveal themselves.
+  const honeypot = useRef<HTMLInputElement>(null);
+
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!isValid) {
@@ -177,7 +180,7 @@ function ContactModal({ intent, onClose }: { intent: 'message' | 'call'; onClose
       const res = await fetch('/api/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, website: honeypot.current?.value ?? '' }),
       });
       setStatus(res.ok ? 'sent' : 'error');
       sfx.play(res.ok ? 'success' : 'error');
@@ -306,6 +309,7 @@ function ContactModal({ intent, onClose }: { intent: 'message' | 'call'; onClose
                 initial={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
               >
+                <input ref={honeypot} type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[9999px] h-px w-px opacity-0" />
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label
@@ -317,6 +321,7 @@ function ContactModal({ intent, onClose }: { intent: 'message' | 'call'; onClose
                     <input
                       type="text"
                       value={form.name}
+                      maxLength={100}
                       onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
                       onBlur={() => setTouched((p) => ({ ...p, name: true }))}
                       className={fieldClass(touched.name && !!errors.name)}
@@ -338,6 +343,7 @@ function ContactModal({ intent, onClose }: { intent: 'message' | 'call'; onClose
                     <input
                       type="email"
                       value={form.email}
+                      maxLength={200}
                       onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
                       onBlur={() => setTouched((p) => ({ ...p, email: true }))}
                       className={fieldClass(touched.email && !!errors.email)}
@@ -361,6 +367,7 @@ function ContactModal({ intent, onClose }: { intent: 'message' | 'call'; onClose
                   <textarea
                     rows={5}
                     value={form.message}
+                    maxLength={5000}
                     onChange={(e) => setForm((p) => ({ ...p, message: e.target.value }))}
                     onBlur={() => setTouched((p) => ({ ...p, message: true }))}
                     className={`${fieldClass(touched.message && !!errors.message)} resize-none`}

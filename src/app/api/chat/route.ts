@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { createDashFilter } from '@/lib/noDashes';
+import { clientIp, rateLimit, readJson, sameOrigin } from '@/lib/security';
 
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
@@ -212,39 +213,43 @@ If a recruiter or client wants to get in touch, warmly guide them to use the Hir
 
 If someone asks about a detail not covered in your knowledge, let them know you do not have that specific information on hand right now, and invite them to drop a message through the contact form so Abakwe can respond personally.`;
 
-const MAX_MESSAGES    = 20;   // max turns kept in history
-const MAX_MSG_CHARS   = 1200; // max chars per user message
-const ALLOWED_ROLES   = new Set(['user', 'assistant']);
+const MAX_MESSAGES = 12; // turns kept in history
+const MAX_USER_CHARS = 1200; // per user message
+const MAX_ASSISTANT_CHARS = 2000; // per assistant message (the bot's own replies are capped at 600 tokens)
+const MAX_TOTAL_CHARS = 12_000; // whole conversation
+const ALLOWED_ROLES = new Set(['user', 'assistant']);
+const fail = (status: number, msg: string) => new Response(msg, { status });
 
 export async function POST(req: NextRequest) {
   try {
-    const { messages } = await req.json();
-
-    if (!messages || !Array.isArray(messages)) {
-      return new Response('Invalid request', { status: 400 });
+    if (!sameOrigin(req)) return fail(403, 'Forbidden');
+    // Every call costs money: 8 per minute and 60 per hour per address covers any real conversation.
+    const ip = clientIp(req);
+    if (!rateLimit(`chat:m:${ip}`, 8, 60_000) || !rateLimit(`chat:h:${ip}`, 60, 60 * 60_000)) {
+      return fail(429, 'Too many messages. Give it a minute and try again.');
     }
 
-    // Validate every message has a known role and a string content
+    const body = await readJson(req, 48_000);
+    const messages = body && typeof body === 'object' ? (body as { messages?: unknown }).messages : null;
+    if (!Array.isArray(messages) || messages.length === 0) return fail(400, 'Invalid request');
+
     const valid = messages.every(
-      (m) =>
-        m &&
-        typeof m === 'object' &&
-        ALLOWED_ROLES.has(m.role) &&
-        typeof m.content === 'string',
+      (m) => m && typeof m === 'object' && ALLOWED_ROLES.has(m.role) && typeof m.content === 'string',
     );
-    if (!valid) return new Response('Invalid messages', { status: 400 });
+    if (!valid) return fail(400, 'Invalid messages');
 
-    // Cap history length: keep only the most recent turns
-    const capped = messages.slice(-MAX_MESSAGES);
+    // History arrives from the browser, so assistant turns can be forged. Keep them short, keep the turn order
+    // honest (alternating, ending on the visitor), and cap the whole conversation; the system prompt does the rest.
+    const capped = (messages as { role: 'user' | 'assistant'; content: string }[]).slice(-MAX_MESSAGES);
+    while (capped.length && capped[0].role !== 'user') capped.shift();
+    if (!capped.length || capped[capped.length - 1].role !== 'user') return fail(400, 'Invalid messages');
+    if (capped.some((m, i) => i > 0 && m.role === capped[i - 1].role)) return fail(400, 'Invalid messages');
 
-    // Truncate any single user message that exceeds the character limit
-    const safe = capped.map((m: { role: string; content: string }) => ({
-      role: m.role as 'user' | 'assistant',
-      content:
-        m.role === 'user' && m.content.length > MAX_MSG_CHARS
-          ? m.content.slice(0, MAX_MSG_CHARS)
-          : m.content,
+    const safe = capped.map((m) => ({
+      role: m.role,
+      content: m.content.slice(0, m.role === 'user' ? MAX_USER_CHARS : MAX_ASSISTANT_CHARS),
     }));
+    if (safe.reduce((sum, m) => sum + m.content.length, 0) > MAX_TOTAL_CHARS) return fail(413, 'Conversation too long');
 
     const stream = await client.messages.stream({
       model: 'claude-haiku-4-5-20251001',
@@ -282,6 +287,7 @@ export async function POST(req: NextRequest) {
       },
     });
   } catch (err) {
-    return new Response(String(err), { status: 500 });
+    console.error('Chat: request failed', err);
+    return fail(500, 'Something went wrong');
   }
 }
