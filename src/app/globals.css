@@ -3057,21 +3057,36 @@ body[data-nav-open] button[aria-label^='Ask the AI'] { display: none; }
 }
 
 /* ── Footer bridge ────────────────────────────────────────────────────────────────────────────────────────────────
-   The closing picture in Contact.tsx (FooterBridge). Natural 21:9 where there is room, taller (cropped, cover) on a
-   phone so the bridge is not a sliver. The sky is graded to the site ink and the block has no background of its own, so the feathered top edge dissolves
-   straight into the footer behind it (no seam). */
+   The closing picture in Contact.tsx (FooterBridge). From 640px up it is full width at its own 21:9 ratio (cropped
+   a little on the shortest tablets). A phone is too narrow to show a 21:9 panorama, so below 640px the picture is as
+   tall as the block and wide, and pans slowly from the wireframe to the finished bridge ("drawn first, then built")
+   instead of being cropped to one corner. The pan is a compositor transform (no repaint). The sky is graded to the
+   site ink and the block has no background of its own, so the feathered top edge dissolves into the footer. */
 .footer-bridge {
-  min-height: 29rem;
-  aspect-ratio: 2688 / 1152;
+  --bh: 29rem;
+  height: var(--bh);
 }
 .footer-bridge__img {
-  object-position: 15% 100%;
+  /* Next's fill sets width/height/inset inline; the phone layout needs the picture at its own width. */
+  width: calc(var(--bh) * 2.3333) !important;
+  max-width: none !important;
+  height: 100% !important;
+  right: auto !important;
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22%);
   mask-image: linear-gradient(to bottom, transparent 0, #000 22%);
+  animation: footer-bridge-pan 44s ease-in-out infinite alternate;
+  will-change: transform;
+}
+@keyframes footer-bridge-pan {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(calc(100vw - var(--bh) * 2.3333), 0, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .footer-bridge__img { animation: none; transform: translate3d(calc((100vw - var(--bh) * 2.3333) * 0.12), 0, 0); }
 }
 @media (min-width: 640px) {
-  .footer-bridge { min-height: 22rem; }
-  .footer-bridge__img { object-position: 30% 100%; }
+  .footer-bridge { height: auto; min-height: 22rem; aspect-ratio: 2688 / 1152; }
+  .footer-bridge__img { width: 100% !important; right: 0 !important; animation: none; transform: none; object-position: 30% 100%; will-change: auto; }
 }
 @media (min-width: 1024px) {
   .footer-bridge { min-height: 0; }

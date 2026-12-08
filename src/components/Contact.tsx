@@ -567,12 +567,15 @@ function FooterBottomBar() {
 function FooterBridge() {
   return (
     <div className="footer-bridge relative mt-auto w-full overflow-hidden">
+      {/* Served as-is (already a 268 KB WebP, graded to the site ink): the image optimizer would re-encode it to AVIF or
+          JPEG, which shifts the sky colour, caps big monitors at 1920 px and can fail on a cold edge. The -v2 name is a
+          fresh URL so a browser that cached an earlier failed response (the picture 404ed in an earlier deploy) re-fetches. */}
       <Image
-        src="/footer/cybersage-bridge.webp"
+        src="/footer/cybersage-bridge-v2.webp"
         alt=""
         fill
+        unoptimized
         sizes="100vw"
-        quality={85}
         aria-hidden
         draggable={false}
         className="footer-bridge__img pointer-events-none select-none object-cover"
