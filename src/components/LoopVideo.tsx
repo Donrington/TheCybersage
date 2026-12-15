@@ -37,20 +37,14 @@ export function LoopVideo({
     return () => io.disconnect();
   }, []);
 
+  // A video cannot take role="img"; the description is a visually hidden caption beside it instead.
   return (
-    <video
-      ref={video}
-      className={className}
-      poster={poster}
-      muted
-      loop
-      playsInline
-      preload="none"
-      role="img"
-      aria-label={label}
-    >
-      {webm && <source src={webm} type="video/webm" />}
-      <source src={mp4} type="video/mp4" />
-    </video>
+    <>
+      <video ref={video} className={className} poster={poster} muted loop playsInline preload="none" aria-hidden>
+        {webm && <source src={webm} type="video/webm" />}
+        <source src={mp4} type="video/mp4" />
+      </video>
+      <span className="sr-only" role="img" aria-label={label} />
+    </>
   );
 }

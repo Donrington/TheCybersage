@@ -224,7 +224,7 @@ function IndexList({ projects }: { projects: Project[] }) {
             >
               <RowLink project={p} className="work-row">
                 <span className="work-row-no t-mono">{pad(PROJECTS.indexOf(p) + 1)}</span>
-                <span className="work-row-thumb">
+                <span className="work-row-thumb" data-vt-shot>
                   <Image src={p.image} alt="" fill sizes="96px" quality={75} className="object-cover object-top" />
                 </span>
                 <span className="work-row-name">
@@ -277,7 +277,7 @@ function PlateGrid({ projects }: { projects: Project[] }) {
                   <span>Plate {pad(PROJECTS.indexOf(p) + 1)} · {hostOf(p)}</span>
                   <span>{p.year}</span>
                 </span>
-                <span className="work-plate-img">
+                <span className="work-plate-img" data-vt-shot>
                   <Image
                     src={p.image}
                     alt={`${p.name}: ${p.category}`}

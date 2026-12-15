@@ -34,6 +34,8 @@ export function BlueprintLoader({ onDone }: { onDone: () => void }) {
   const [p, setP] = useState(0);
   const [leaving, setLeaving] = useState(false);
   const onDoneRef = useRef(onDone);
+  // Skip: the drawing races to the end instead of waiting for the floor. Taps stay for unlocking sound.
+  const skipRef = useRef(false);
   useEffect(() => { onDoneRef.current = onDone; });
   // Audio stays locked until the visitor does something; the hint says so while it is.
   const sound = useSyncExternalStore(sfx.subscribe, sfx.getStatus, () => 'locked' as const);
@@ -46,12 +48,17 @@ export function BlueprintLoader({ onDone }: { onDone: () => void }) {
     const sounded = LAYERS.map(() => false);
     sfx.loaderStart();
     const onReady = () => { ready = true; };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') skipRef.current = true;
+    };
+    window.addEventListener('keydown', onKey);
     if (!ready) window.addEventListener('load', onReady);
     const minT = setTimeout(() => { minDone = true; }, reduced ? 300 : 1900);
     const fb = setTimeout(() => { ready = true; minDone = true; }, 5000);
     const tick = () => {
-      const target = ready && minDone ? 1 : 0.88;
-      cur += (target - cur) * (reduced ? 0.4 : 0.045);
+      const skip = skipRef.current;
+      const target = (ready && minDone) || skip ? 1 : 0.88;
+      cur += (target - cur) * (reduced ? 0.4 : skip ? 0.16 : 0.045);
       if (target === 1 && cur > 0.995) cur = 1;
       setP(cur);
       sfx.loaderProgress(cur);
@@ -76,6 +83,7 @@ export function BlueprintLoader({ onDone }: { onDone: () => void }) {
       cancelAnimationFrame(raf); clearTimeout(minT); clearTimeout(fb);
       sfx.loaderStop();
       window.removeEventListener('load', onReady);
+      window.removeEventListener('keydown', onKey);
       document.body.style.overflow = '';
     };
   }, []);
@@ -131,6 +139,15 @@ export function BlueprintLoader({ onDone }: { onDone: () => void }) {
       >
         SOUND ON · TAP ANYWHERE
       </p>
+
+      <button
+        type="button"
+        onClick={() => { skipRef.current = true; }}
+        className="t-mono absolute top-[clamp(1.25rem,3vw,2.5rem)] left-1/2 inline-flex min-h-9 -translate-x-1/2 items-center gap-2 px-3 text-white/45 transition-colors hover:text-white focus-visible:outline-1 focus-visible:outline-white"
+        style={{ opacity: leaving ? 0 : 1 }}
+      >
+        SKIP <span aria-hidden className="border border-white/25 px-1">ESC</span>
+      </button>
 
       <p className="t-label absolute bottom-8 left-[clamp(1rem,4vw,3rem)] text-white/60">Abakwe Carrington · Systems · 2026</p>
       <ul className="t-mono absolute right-[clamp(1rem,4vw,3rem)] bottom-8 hidden text-right text-white/60 sm:block" aria-hidden>

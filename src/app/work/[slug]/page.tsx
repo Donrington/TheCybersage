@@ -194,7 +194,7 @@ export default async function CaseStudyPage({ params }: { params: Promise<{ slug
               {related.map((r) => (
                 <li key={r.id}>
                   <Link href={`/work/${r.id}`} className="case-more-card group">
-                    <span className="case-more-img">
+                    <span className="case-more-img" data-vt-shot>
                       <Image src={r.image} alt="" fill sizes="(min-width: 900px) 30vw, 92vw" quality={75} className="object-cover object-top" />
                     </span>
                     <span className="case-more-name">{r.name}</span>

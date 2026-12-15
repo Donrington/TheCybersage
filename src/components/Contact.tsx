@@ -17,6 +17,8 @@ import { SplitHeading } from '@/components/ui/SplitHeading';
 import { LoopVideo } from '@/components/LoopVideo';
 import { Corners } from '@/components/ui/Corners';
 import { InkWordmark } from '@/components/ui/InkWordmark';
+import { BridgeLights } from '@/components/ui/BridgeLights';
+import { LiveSystems } from '@/components/ui/LiveSystems';
 
 // Fetched only once Contact is near and never under reduced motion. The hero's own WebGL network field, calmer: no three.js, no second renderer.
 const ContactField = dynamic(() => import('./hero/HeroField').then((m) => m.HeroField), { ssr: false });
@@ -637,6 +639,7 @@ function FooterBridge() {
           draggable={false}
           className="footer-bridge__img pointer-events-none select-none object-cover"
         />
+        <BridgeLights />
       </div>
 
       {/* Scan line, drafting readout and construction ticks: decoration only, above the picture, below the wordmark. */}
@@ -832,6 +835,7 @@ export function Contact() {
               transition={{ duration: 0.5, delay: 0.6, ease: EASE }}
             >
               <FooterIndex />
+              <LiveSystems />
               <FooterBottomBar />
             </motion.div>
           </div>

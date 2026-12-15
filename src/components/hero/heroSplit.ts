@@ -40,6 +40,8 @@ interface Options {
   reduced: boolean;
   /** Start held on the drawing, waiting for `develop()`. */
   held: boolean;
+  /** Called with the clamped 0..1 split every time `--split` is written. */
+  onWrite?: (value: number) => void;
 }
 
 const REST = 0.5;
@@ -57,7 +59,7 @@ const SCRAPE_LEVEL = 0.8;
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 const easeInOutCubic = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
 
-export function createHeroSplit({ root, box, readouts = [], reduced, held }: Options): HeroSplit {
+export function createHeroSplit({ root, box, readouts = [], reduced, held, onWrite }: Options): HeroSplit {
   const coarse = !window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   // Touch screens cannot hover, so the idle drift is wider there: it is the
   // only way those visitors see the drawing turn into the photograph unasked.
@@ -88,6 +90,7 @@ export function createHeroSplit({ root, box, readouts = [], reduced, held }: Opt
   const write = () => {
     const value = clamp(current * (1 - scroll), 0, 1);
     root.style.setProperty('--split', value.toFixed(4));
+    onWrite?.(value);
     const text = value.toFixed(2);
     if (text !== shown) {
       shown = text;
