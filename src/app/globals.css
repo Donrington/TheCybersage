@@ -3093,28 +3093,49 @@ body[data-nav-open] button[aria-label^='Ask the AI'] { display: none; }
   .footer-bridge__img { object-position: 50% 100%; }
 }
 
-/* ── Footer bridge: drawn, then built ────────────────────────────────────────────────────────────────────────────
-   FooterBridge holds the picture at clip-path inset(0 100% 0 0) once mounted (data-build="pending"), then sweeps it
-   open left to right once it is 35% in view (data-build="in"). No JS means no attribute, so the picture simply shows.
-   A scan line, a drafting readout counting the span and a row of construction ticks ride the same 2.4s edge, then
-   fade. All three are decoration: no pointer events, aria-hidden. The clip sits on the wrapper, never on the img,
-   so the phone pan and the top mask are untouched. */
+/* ── Footer bridge: drawn, then built, in ink ─────────────────────────────────────────────────────────────────────
+   FooterBridge holds the picture behind an ink mask once mounted (data-build="pending"), then lets the ink run across
+   it left to right once it is 35% in view (data-build="in"), and drops the mask when it has dried (data-build="done").
+   No JS means no attribute, so the picture simply shows. The mask (public/footer/ink-front*.webp, drawn by script) is
+   solid on the left, a lobed, feathered front with a pale wet wash and a few drops in the middle, clear on the right;
+   it is 2.35 picture-widths wide and slides from its clear end to its solid end. Phones get a taller mask so the lobes
+   are not stretched. The drafting readout and the ticks ride the ink front, then fade. Everything on the wrapper,
+   never the img, so the phone pan and the top fade are untouched. */
+.footer-bridge {
+  --fb-dur: 4s;
+  --fb-ease: cubic-bezier(0.42, 0.04, 0.24, 1); /* the ink gathers, runs, then soaks in slowly */
+}
 .footer-bridge__reveal {
   pointer-events: none;
 }
-[data-build='pending'] .footer-bridge__reveal {
-  clip-path: inset(0 100% 0 0);
+[data-build='pending'] .footer-bridge__reveal,
+[data-build='in'] .footer-bridge__reveal {
+  -webkit-mask-image: url('/footer/ink-front.webp');
+  mask-image: url('/footer/ink-front.webp');
+  -webkit-mask-size: 235% 100%;
+  mask-size: 235% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: 100% 0;
+  mask-position: 100% 0;
 }
 [data-build='in'] .footer-bridge__reveal {
-  animation: footer-bridge-build 2.4s cubic-bezier(0.65, 0, 0.35, 1) both;
+  animation: footer-bridge-ink var(--fb-dur) var(--fb-ease) both;
 }
-@keyframes footer-bridge-build {
-  from { clip-path: inset(0 100% 0 0); }
-  to { clip-path: inset(0 0 0 0); }
+@keyframes footer-bridge-ink {
+  from { -webkit-mask-position: 100% 0; mask-position: 100% 0; }
+  to { -webkit-mask-position: 0% 0; mask-position: 0% 0; }
+}
+@media (max-width: 639px) {
+  [data-build='pending'] .footer-bridge__reveal,
+  [data-build='in'] .footer-bridge__reveal {
+    -webkit-mask-image: url('/footer/ink-front-phone.webp');
+    mask-image: url('/footer/ink-front-phone.webp');
+  }
 }
 
-/* Full-width track, line pinned to its left edge: the track translates 0 to 100% of its own width, so the line runs
-   edge to edge on the compositor. The readout is a child, so it rides the line. */
+/* The readout rides the ink front. In picture widths the front travels from -0.175 to 1.175 as the mask slides, so
+   the track does the same, on the compositor. */
 .footer-bridge__scan {
   position: absolute;
   inset: 0;
@@ -3123,27 +3144,20 @@ body[data-nav-open] button[aria-label^='Ask the AI'] { display: none; }
 }
 [data-build='in'] .footer-bridge__scan {
   animation:
-    footer-bridge-sweep 2.4s cubic-bezier(0.65, 0, 0.35, 1) both,
-    footer-bridge-scan-out 0.4s linear 2.4s both;
+    footer-bridge-sweep var(--fb-dur) var(--fb-ease) both,
+    footer-bridge-scan-out 0.5s linear calc(var(--fb-dur) - 0.3s) both;
   will-change: transform, opacity;
 }
 @keyframes footer-bridge-sweep {
-  from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(100%, 0, 0); }
+  from { transform: translate3d(-17.5%, 0, 0); }
+  to { transform: translate3d(117.5%, 0, 0); }
 }
 @keyframes footer-bridge-scan-out {
   from { opacity: 1; }
   to { opacity: 0; }
 }
-.footer-bridge__scan-line {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 1px;
-  background: rgba(255, 255, 255, 0.85);
-  box-shadow: 0 0 12px 2px rgba(255, 255, 255, 0.35);
-}
+/* No hard line any more: the ink edge is the front. */
+.footer-bridge__scan-line { display: none; }
 
 /* The count is a registered integer animated by CSS, so no JS runs per frame. counter-reset sits on the element
    itself (inherits: false keeps the property local) and the ::after reads the counter from that scope. */
@@ -3172,7 +3186,7 @@ body[data-nav-open] button[aria-label^='Ask the AI'] { display: none; }
   content: 'SPAN ' counter(fbspan, decimal-leading-zero) ' M';
 }
 [data-build='in'] .footer-bridge__span {
-  animation: footer-bridge-span 2.4s cubic-bezier(0.65, 0, 0.35, 1) both;
+  animation: footer-bridge-span var(--fb-dur) var(--fb-ease) both;
 }
 @keyframes footer-bridge-span {
   from { --fb-span: 0; }
@@ -3191,7 +3205,7 @@ body[data-nav-open] button[aria-label^='Ask the AI'] { display: none; }
   background-image: repeating-linear-gradient(to right, rgba(255, 255, 255, 0.25) 0 1px, transparent 1px 4%);
 }
 [data-build='in'] .footer-bridge__ticks {
-  animation: footer-bridge-ticks 2.8s linear both;
+  animation: footer-bridge-ticks calc(var(--fb-dur) + 0.4s) linear both;
 }
 @keyframes footer-bridge-ticks {
   0% { opacity: 0; }
@@ -3202,7 +3216,8 @@ body[data-nav-open] button[aria-label^='Ask the AI'] { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .footer-bridge__reveal {
-    clip-path: none !important;
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
     animation: none !important;
   }
   .footer-bridge__scan,
