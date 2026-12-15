@@ -5,6 +5,7 @@ import { headers } from 'next/headers';
 import './globals.css';
 import { FAQS } from '@/content/faq';
 import { SoundLayer } from '@/components/SoundLayer';
+import { CommandPalette } from '@/components/CommandPalette';
 
 // The face for the small uppercase labels (BASE, STACK, STATUS, the nav cells, the sheet annotations). Variable, so the
 // weights are free; next/font self-hosts it and sizes a fallback to match, so labels do not jump when it arrives.
@@ -513,6 +514,7 @@ export default async function RootLayout({
         <noscript><style>{'[role="status"][aria-label="Loading"]{display:none!important}'}</style></noscript>
         <SoundLayer />
         {children}
+        <CommandPalette />
         <Analytics />
       </body>
     </html>

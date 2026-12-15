@@ -37,7 +37,7 @@ const WORK_PREVIEW = [
   { name: 'TUFF', category: 'Fitness Challenge Platform', image: '/projects/tuff-app-home.png', link: 'https://thetuffapp.com' },
   { name: 'Circles of Life Healthcare', category: 'Healthcare + AI Platform', image: '/logo/colhcs.png', link: 'https://circlesoflifehcs.com' },
   { name: 'RecoverDerm', category: 'Paramedical Platform', image: '/projects/recoverderm.png', link: 'https://recoverderm.ca' },
-  { name: 'Wyns Collections', category: 'Ecommerce Platform', image: '/projects/wynscollections.png', link: 'https://wyns-collections.vercel.app' },
+  { name: 'Wyns Collections', category: 'Ecommerce Platform', image: '/projects/wynscollections.png', link: 'https://wynscollections.com/' },
   { name: 'The Black-E', category: 'Arts & Culture', image: '/projects/THE_BLACK-E.png', link: 'https://theblacke.vercel.app' },
 ];
 

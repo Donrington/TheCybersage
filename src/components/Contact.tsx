@@ -9,6 +9,7 @@ import { ArrowUpRight, X } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import { useReducedMotion } from '@/lib/useReducedMotion';
+import { prefersReducedMotion } from '@/lib/motion';
 import { sfx } from '@/lib/sound';
 import { useSplitReveal } from '@/lib/useSplitReveal';
 import { SECTIONS, FOOTER_LINKS } from '@/content/site';
@@ -565,21 +566,82 @@ function FooterBottomBar() {
  *  The picture's sky is graded to the site ink (#0A0A0A) and its top edge fades into the footer, so there is no seam.
  *  On a phone the picture is cropped taller (cover) so the bridge stays readable, and the wordmark stacks. */
 function FooterBridge() {
+  const bridgeRef = useRef<HTMLDivElement>(null);
+
+  // Drawn, then built: held until the picture is properly in view, then swept once. Reduced motion never holds it.
+  useEffect(() => {
+    const SWEEP_MS = 2400;
+    const el = bridgeRef.current;
+    if (!el || prefersReducedMotion()) return;
+
+    el.dataset.build = 'pending';
+    let developTimer: number | undefined;
+    let cancelled = false;
+    const img = el.querySelector('img');
+
+    // The picture is lazy and starts fully clipped, which browsers treat as not visible, so it would only load as
+    // the sweep finishes. Start fetching it two screens early, and wait for it to decode before sweeping.
+    const near = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        near.disconnect();
+        if (img) img.loading = 'eager';
+      },
+      { rootMargin: '200% 0px 200% 0px' }
+    );
+    near.observe(el);
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        io.disconnect();
+        if (img) img.loading = 'eager';
+        const ready = img ? img.decode().catch(() => undefined) : Promise.resolve();
+        void ready.then(() => {
+          if (cancelled) return;
+          el.dataset.build = 'in';
+          sfx.play('pencil');
+          developTimer = window.setTimeout(() => sfx.play('develop'), SWEEP_MS);
+        });
+      },
+      { threshold: 0.35 }
+    );
+    io.observe(el);
+
+    return () => {
+      cancelled = true;
+      near.disconnect();
+      io.disconnect();
+      if (developTimer !== undefined) window.clearTimeout(developTimer);
+    };
+  }, []);
+
   return (
-    <div className="footer-bridge relative mt-auto w-full overflow-hidden">
-      {/* Served as-is (already a 268 KB WebP, graded to the site ink): the image optimizer would re-encode it to AVIF or
-          JPEG, which shifts the sky colour, caps big monitors at 1920 px and can fail on a cold edge. The -v2 name is a
-          fresh URL so a browser that cached an earlier failed response (the picture 404ed in an earlier deploy) re-fetches. */}
-      <Image
-        src="/footer/cybersage-bridge-v2.webp"
-        alt=""
-        fill
-        unoptimized
-        sizes="100vw"
-        aria-hidden
-        draggable={false}
-        className="footer-bridge__img pointer-events-none select-none object-cover"
-      />
+    <div ref={bridgeRef} className="footer-bridge relative mt-auto w-full overflow-hidden">
+      {/* The reveal clip lives on this wrapper so the picture keeps its own phone pan transform and top mask. */}
+      <div className="footer-bridge__reveal absolute inset-0">
+        {/* Served as-is (already a 458 KB WebP, graded to the site ink): the image optimizer would re-encode it to AVIF or
+            JPEG, which shifts the sky colour, caps big monitors at 1920 px and can fail on a cold edge. The -v2 name is a
+            fresh URL so a browser that cached an earlier failed response (the picture 404ed in an earlier deploy) re-fetches. */}
+        <Image
+          src="/footer/cybersage-bridge-v2.webp"
+          alt=""
+          fill
+          unoptimized
+          sizes="100vw"
+          aria-hidden
+          draggable={false}
+          className="footer-bridge__img pointer-events-none select-none object-cover"
+        />
+      </div>
+
+      {/* Scan line, drafting readout and construction ticks: decoration only, above the picture, below the wordmark. */}
+      <div className="footer-bridge__scan" aria-hidden>
+        <span className="footer-bridge__scan-line" />
+        <span className="footer-bridge__span t-mono" />
+      </div>
+      <div className="footer-bridge__ticks" aria-hidden />
+
       <div className="absolute inset-x-0 top-[1.75rem] sm:top-[7%]">
         <div className="mx-auto w-full max-w-[2560px] px-[clamp(1.25rem,3.75vw,7.5rem)]">
           <InkWordmark variant="stack" className="w-full sm:hidden" />

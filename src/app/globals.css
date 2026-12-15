@@ -3092,3 +3092,122 @@ body[data-nav-open] button[aria-label^='Ask the AI'] { display: none; }
   .footer-bridge { min-height: 0; }
   .footer-bridge__img { object-position: 50% 100%; }
 }
+
+/* ── Footer bridge: drawn, then built ────────────────────────────────────────────────────────────────────────────
+   FooterBridge holds the picture at clip-path inset(0 100% 0 0) once mounted (data-build="pending"), then sweeps it
+   open left to right once it is 35% in view (data-build="in"). No JS means no attribute, so the picture simply shows.
+   A scan line, a drafting readout counting the span and a row of construction ticks ride the same 2.4s edge, then
+   fade. All three are decoration: no pointer events, aria-hidden. The clip sits on the wrapper, never on the img,
+   so the phone pan and the top mask are untouched. */
+.footer-bridge__reveal {
+  pointer-events: none;
+}
+[data-build='pending'] .footer-bridge__reveal {
+  clip-path: inset(0 100% 0 0);
+}
+[data-build='in'] .footer-bridge__reveal {
+  animation: footer-bridge-build 2.4s cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+@keyframes footer-bridge-build {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+/* Full-width track, line pinned to its left edge: the track translates 0 to 100% of its own width, so the line runs
+   edge to edge on the compositor. The readout is a child, so it rides the line. */
+.footer-bridge__scan {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+[data-build='in'] .footer-bridge__scan {
+  animation:
+    footer-bridge-sweep 2.4s cubic-bezier(0.65, 0, 0.35, 1) both,
+    footer-bridge-scan-out 0.4s linear 2.4s both;
+  will-change: transform, opacity;
+}
+@keyframes footer-bridge-sweep {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(100%, 0, 0); }
+}
+@keyframes footer-bridge-scan-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+.footer-bridge__scan-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 12px 2px rgba(255, 255, 255, 0.35);
+}
+
+/* The count is a registered integer animated by CSS, so no JS runs per frame. counter-reset sits on the element
+   itself (inherits: false keeps the property local) and the ::after reads the counter from that scope. */
+@property --fb-span {
+  syntax: '<integer>';
+  inherits: false;
+  initial-value: 0;
+}
+.footer-bridge__span {
+  position: absolute;
+  top: 46%;
+  left: 10px;
+  transform: translateY(-50%);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, 0.7);
+  background: rgba(10, 10, 10, 0.7);
+  padding: 2px 6px;
+  counter-reset: fbspan var(--fb-span);
+}
+.footer-bridge__span::after {
+  content: 'SPAN ' counter(fbspan, decimal-leading-zero) ' M';
+}
+[data-build='in'] .footer-bridge__span {
+  animation: footer-bridge-span 2.4s cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+@keyframes footer-bridge-span {
+  from { --fb-span: 0; }
+  to { --fb-span: 1280; }
+}
+
+/* A tick every 4% along the bottom edge, up while the edge sweeps and gone with it. */
+.footer-bridge__ticks {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 10px;
+  opacity: 0;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(to right, rgba(255, 255, 255, 0.25) 0 1px, transparent 1px 4%);
+}
+[data-build='in'] .footer-bridge__ticks {
+  animation: footer-bridge-ticks 2.8s linear both;
+}
+@keyframes footer-bridge-ticks {
+  0% { opacity: 0; }
+  14% { opacity: 1; }
+  86% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .footer-bridge__reveal {
+    clip-path: none !important;
+    animation: none !important;
+  }
+  .footer-bridge__scan,
+  .footer-bridge__span,
+  .footer-bridge__ticks {
+    display: none;
+  }
+}
