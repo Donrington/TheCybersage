@@ -570,7 +570,7 @@ function FooterBridge() {
 
   // Drawn, then built: held until the picture is properly in view, then swept once. Reduced motion never holds it.
   useEffect(() => {
-    const SWEEP_MS = 2400;
+    const SWEEP_MS = 4000; // matches --fb-dur in globals.css
     const el = bridgeRef.current;
     if (!el || prefersReducedMotion()) return;
 
@@ -601,7 +601,11 @@ function FooterBridge() {
           if (cancelled) return;
           el.dataset.build = 'in';
           sfx.play('pencil');
-          developTimer = window.setTimeout(() => sfx.play('develop'), SWEEP_MS);
+          developTimer = window.setTimeout(() => {
+            sfx.play('develop');
+            // The ink has dried: drop the mask so the picture is a plain image again.
+            el.dataset.build = 'done';
+          }, SWEEP_MS + 150);
         });
       },
       { threshold: 0.35 }
