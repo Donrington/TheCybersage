@@ -232,7 +232,7 @@ const ALL_PROJECTS: Project[] = [
     stack: ['Next.js', 'Supabase', 'Paystack', 'Recharts'],
     image: '/projects/wynscollections.png',
     year: '2026',
-    link: 'https://wyns-collections.vercel.app',
+    link: 'https://wynscollections.com/',
   },
   {
     id: 'theblacke',

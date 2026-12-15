@@ -12,6 +12,9 @@ import { sfx } from '@/lib/sound';
 import { ProjectVideo } from '@/components/ProjectVideo';
 import { Corners } from '@/components/ui/Corners';
 import { lenisInstance } from '@/lib/SmoothScroll';
+import { architectureById } from '@/content/architecture';
+import { ArchDiagramView } from '@/components/ui/ArchDiagram';
+import { prefersReducedMotion } from '@/lib/motion';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -117,6 +120,65 @@ function Shot({
   );
 }
 
+/**
+ * X-ray: "Skin" is the screenshot, "Skeleton" is the system behind it, drawn as a sheet that scans in over the same
+ * box. The drawing mounts only while open, so it redraws each time. Plates without a diagram show no switch.
+ */
+function useXray(project: Project) {
+  const diagram = architectureById(project.id);
+  const [on, setOn] = useState(false);
+  const set = (next: boolean) => {
+    if (next === on) return;
+    setOn(next);
+    if (next) {
+      sfx.play('swap');
+      sfx.play('pencil');
+    } else {
+      sfx.play('toggleOff');
+    }
+  };
+  return { diagram, on, set };
+}
+
+function XrayToggle({ on, set, name }: { on: boolean; set: (v: boolean) => void; name: string }) {
+  return (
+    <span className="xray-toggle" role="group" aria-label={`${name}: interface or system view`}>
+      <button type="button" data-sound="off" aria-pressed={!on} onClick={() => set(false)}>SKIN</button>
+      <button type="button" data-sound="off" aria-pressed={on} onClick={() => set(true)}>SKELETON</button>
+    </span>
+  );
+}
+
+function XrayPanel({ project, index, diagram }: { project: Project; index: number; diagram: NonNullable<ReturnType<typeof architectureById>> }) {
+  const [run, setRun] = useState(false);
+  const [animate] = useState(() => !prefersReducedMotion());
+  useEffect(() => {
+    // Let the scan open the sheet before the lines start.
+    const t = setTimeout(() => setRun(true), animate ? 260 : 0);
+    return () => clearTimeout(t);
+  }, [animate]);
+  return (
+    <div className="xray-panel" data-state="open">
+      {animate && <span aria-hidden className="xray-scan" />}
+      <div className="xray-bar">
+        <span>FIG. {pad(index + 1)}-X / SYSTEM</span>
+        <span>{project.name}</span>
+      </div>
+      <div className="xray-body">
+        <ArchDiagramView diagram={diagram} run={run} animate={animate} label={`System diagram of ${project.name}`} />
+      </div>
+      <ul className="xray-notes">
+        {diagram.notes.map((n, i) => (
+          <li key={n}>
+            <span>NOTE {i + 1}</span>
+            {n}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function SceneMedia({
   scene,
   project,
@@ -131,11 +193,14 @@ function SceneMedia({
   const alt = `${project.name}: ${project.category}`;
   const plate = `PLATE ${pad(index + 1)}`;
   const host = project.link ? new URL(project.link).host.replace(/^www\./, '').toUpperCase() : 'PRIVATE BUILD';
+  const xray = useXray(project);
+  const panel = xray.diagram && xray.on ? <XrayPanel project={project} index={index} diagram={xray.diagram} /> : null;
+  const toggle = xray.diagram ? <XrayToggle on={xray.on} set={xray.set} name={project.name} /> : null;
 
   if (scene.template === 'pair') {
     return (
       <figure className="work-media work-media-pair">
-        <div className="work-pair-stage">
+        <div className="work-pair-stage xray-host" data-xray={xray.on ? 'on' : 'off'}>
           <Shot
             className="work-pair-a"
             src={scene.shots[0]}
@@ -157,10 +222,11 @@ function SceneMedia({
             aspect="16 / 10"
             bar={false}
           />
+          {panel}
         </div>
         <figcaption className="work-media-cap">
           <span>FIG. {pad(index + 1)} / {project.name}</span>
-          <span>TWO VIEWS</span>
+          {toggle ?? <span>TWO VIEWS</span>}
         </figcaption>
       </figure>
     );
@@ -168,6 +234,7 @@ function SceneMedia({
 
   return (
     <figure className="work-media work-media-single">
+      <div className="xray-host" data-xray={xray.on ? 'on' : 'off'}>
       <Shot
         className="work-media-frame"
         src={scene.shots[0]}
@@ -179,9 +246,11 @@ function SceneMedia({
         aspect={scene.template === 'device' ? '4 / 3' : '16 / 10'}
         link={project.link}
       />
+      {panel}
+      </div>
       <figcaption className="work-media-cap">
         <span>FIG. {pad(index + 1)} / {project.name}</span>
-        <span>{scene.template === 'device' ? 'PRODUCT SURFACE' : 'LIVE INTERFACE'}</span>
+        {toggle ?? <span>{scene.template === 'device' ? 'PRODUCT SURFACE' : 'LIVE INTERFACE'}</span>}
       </figcaption>
     </figure>
   );
