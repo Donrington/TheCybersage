@@ -8,6 +8,7 @@ import { POSITIONING } from '@/content/site';
 import { HeroFigure } from '@/components/hero/HeroFigure';
 import { HeroLogo } from '@/components/hero/HeroLogo';
 import { createHeroSplit, type HeroSplit } from '@/components/hero/heroSplit';
+import { createHeroInk } from '@/components/hero/heroInk';
 import { cancelScramble, scrambleWord } from '@/components/hero/heroScramble';
 import type { HeroEntrance } from '@/components/hero/heroEntrance';
 import { lenisInstance } from '@/lib/SmoothScroll';
@@ -39,6 +40,7 @@ const SPECS = [
 export function HeroV2() {
   const sheet = useRef<HTMLElement>(null);
   const box = useRef<HTMLDivElement>(null);
+  const inkCanvas = useRef<HTMLCanvasElement>(null);
   const nodeReadout = useRef<HTMLSpanElement>(null);
   const railReadout = useRef<HTMLSpanElement>(null);
   const split = useRef<HeroSplit | null>(null);
@@ -54,16 +56,30 @@ export function HeroV2() {
     if (!el || !figure) return;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+    let splitValue = 0.5;
     const rule = createHeroSplit({
       root: el,
       box: figure,
       readouts: [nodeReadout.current, railReadout.current],
       reduced,
       held: !reduced,
+      onWrite: (value) => {
+        splitValue = value;
+      },
     });
     split.current = rule;
+    const ink = inkCanvas.current
+      ? createHeroInk({
+          canvas: inkCanvas.current,
+          box: figure,
+          root: el,
+          reduced,
+          getSplit: () => splitValue,
+        })
+      : null;
     if (reduced) {
       return () => {
+        ink?.dispose();
         rule.dispose();
         split.current = null;
       };
@@ -121,6 +137,7 @@ export function HeroV2() {
         cancelScramble(word);
       });
       entrance?.dispose();
+      ink?.dispose();
       rule.dispose();
       split.current = null;
       el.removeAttribute('data-armed');
@@ -286,7 +303,7 @@ export function HeroV2() {
         </header>
 
         <div className="hero-stage">
-          <HeroFigure boxRef={box} readoutRef={nodeReadout} />
+          <HeroFigure boxRef={box} readoutRef={nodeReadout} canvasRef={inkCanvas} />
 
           {/* One real phrase for crawlers and screen readers: the visible name, a real
               space between its words, and the role and place as visually hidden text.

@@ -467,7 +467,7 @@ export function AIAssistant() {
         transition={{ delay: 4.5, duration: 0.6, ease: EASE }}
         whileHover={{ borderColor: 'rgba(255,255,255,0.28)' }}
         whileTap={{ scale: 0.96 }}
-        aria-label="Ask the AI assistant about my work"
+        aria-label="Ask AI about my work"
         aria-expanded={open}
       >
         {/* Liquid-metal edge + cursor-following sheen — decorative, inert to

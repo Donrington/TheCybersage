@@ -1,0 +1,96 @@
+/* AboutManifesto.tsx: the pinned, ink-filled opening of About. */
+.am {
+  --am-ink: #0A0A0A;
+  position: relative;
+  background: #F5F5F3;
+  padding-block: clamp(2.5rem, 5vw, 4rem) clamp(1.5rem, 3vw, 2.5rem);
+}
+.am-inner {
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 4vw, 5rem);
+}
+.am-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: clamp(1.5rem, 4vw, 3rem);
+  color: rgba(10, 10, 10, 0.58);
+}
+.am-pct { display: none; }
+.am-quote {
+  margin: 0;
+  max-width: 16ch;
+  font-family: var(--font-instrument), Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+  font-size: clamp(2rem, 8vw, 3rem);
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+  color: var(--am-ink);
+}
+.am-w {
+  display: inline-block;
+  /* The padding gives the clipped background room for ascenders and descenders.
+     The matching negative margin keeps the line box exactly where it was. */
+  padding: 0.16em 0.04em;
+  margin: -0.16em -0.04em;
+}
+.am-g { position: relative; display: inline-block; white-space: nowrap; }
+.am-u {
+  position: absolute;
+  left: -0.04em;
+  bottom: 0.02em;
+  width: calc(100% + 0.08em);
+  height: 0.18em;
+  overflow: visible;
+  pointer-events: none;
+}
+.am-u path {
+  fill: none;
+  stroke: var(--am-ink);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+/* Pinned stage. Only set by JS when the viewport is wide enough and motion is allowed,
+   so no JS, phones and reduced motion keep the plain, fully inked block above. */
+.am[data-pin] { height: 100svh; padding-block: 0; }
+.am[data-pin] .am-inner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.am[data-pin] .am-meta {
+  position: absolute;
+  top: clamp(4.5rem, 9svh, 6rem);
+  left: clamp(1rem, 4vw, 5rem);
+  right: clamp(1rem, 4vw, 5rem);
+  margin-bottom: 0;
+}
+.am[data-pin] .am-pct { display: inline; }
+.am[data-pin] .am-stage {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  min-height: 0;
+}
+.am[data-pin] .am-quote {
+  font-size: clamp(2.6rem, 6.4vw, 7rem);
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+}
+.am[data-pin] .am-w {
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  background-image: linear-gradient(
+    90deg,
+    #0A0A0A calc(var(--fill, 1) * 100%),
+    rgba(10, 10, 10, 0.12) calc(var(--fill, 1) * 100%)
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+}

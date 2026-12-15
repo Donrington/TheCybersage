@@ -9,6 +9,7 @@ import { SplitHeading } from '@/components/ui/SplitHeading';
 import { Reveal } from '@/components/ui/Reveal';
 import { Corners } from '@/components/ui/Corners';
 import { WordFill } from '@/components/ui/WordFill';
+import { AboutManifesto } from '@/components/AboutManifesto';
 import { useScrollEngine } from '@/lib/useScrollEngine';
 
 const STATS = [
@@ -56,14 +57,16 @@ function CountUp({ target, suffix }: { target: number; suffix: string }) {
 }
 
 /**
- * About, rebuilt as a drawing sheet. Left: the quote, the story, links and the numbers. Right: a dossier card with
- * the portrait beside the résumé and certifications (newest first), so the proof sits next to the person.
+ * About, rebuilt as a drawing sheet. The manifesto opens the section, then the story, links and numbers sit on the
+ * left while a dossier card holds the portrait beside the résumé and certifications (newest first), so the proof sits
+ * next to the person.
  */
 export function About() {
   const portraitRef = useRef<HTMLDivElement>(null);
   useScrollEngine(portraitRef, { prop: '--portrait' });
   return (
     <section id="about" aria-labelledby="about-heading" data-theme="light" className="w-full border-t border-black/[0.08] bg-[#F5F5F3] text-ink">
+      <AboutManifesto />
       <div className="mx-auto max-w-[1440px] px-[clamp(1rem,4vw,5rem)] py-[clamp(3rem,6vw,5.5rem)]">
         <div className="mb-8 flex items-center gap-4">
           <span className="t-label text-on-canvas-3">{SECTIONS.about.label}</span>
@@ -75,18 +78,6 @@ export function About() {
         <div className="mt-[clamp(2.5rem,5vw,4.5rem)] grid items-start gap-[clamp(2.5rem,5vw,5rem)] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
           {/* Left: story */}
           <div className="flex flex-col gap-10">
-            <Reveal>
-              <blockquote
-                className="relative pt-6 text-ink"
-                style={{ fontFamily: 'var(--font-instrument), Georgia, serif', fontStyle: 'italic', fontSize: 'clamp(1.7rem, 2.8vw, 2.7rem)', lineHeight: 1.15, letterSpacing: '-0.01em' }}
-              >
-                <span aria-hidden className="absolute top-0 -left-1 text-[4rem] leading-none text-black/15">
-                  &ldquo;
-                </span>
-                I architect systems that don&rsquo;t just work. They scale, survive failure, and stay clean under pressure.
-              </blockquote>
-            </Reveal>
-
             <Reveal className="space-y-4">
               <WordFill
                 className="t-lede text-on-canvas-1"

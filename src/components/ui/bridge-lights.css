@@ -1,0 +1,54 @@
+/* BridgeLights (ui/BridgeLights.tsx): the footer bridge on Lagos time. Inside .footer-bridge__reveal, so the ink
+   reveal brings the lights in with the picture. */
+.bridge-lights { position: absolute; inset: 0; pointer-events: none; }
+
+/* Dawn and dusk: a pale band on the horizon, under the deck, never in the upper sky. */
+.bridge-lights__haze {
+  position: absolute; inset: 0; opacity: 0;
+  background: radial-gradient(60% 14% at 62% 82%, rgba(255, 255, 255, 0.16), transparent 70%);
+  mix-blend-mode: screen;
+  transition: opacity 2s ease;
+}
+.bridge-lights[data-phase='dawn'] .bridge-lights__haze,
+.bridge-lights[data-phase='dusk'] .bridge-lights__haze { opacity: 1; }
+
+/* Daylight: the engraving reads a touch brighter (the near-black sky barely moves). */
+.footer-bridge:has(.bridge-lights[data-phase='day']) .footer-bridge__img { filter: brightness(1.12) contrast(1.04); }
+
+.bridge-lamp {
+  position: absolute; width: 3px; height: 3px; margin: -1.5px 0 0 -1.5px; border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 6px 2px rgba(255, 255, 255, 0.55), 0 0 18px 4px rgba(255, 255, 255, 0.18);
+  mix-blend-mode: screen;
+  animation: bridge-lamp-on 0.6s ease calc(var(--i) * 70ms + 0.4s) both;
+}
+/* The reflection: a short soft streak on the water below each lamp. */
+.bridge-lamp::after {
+  content: ''; position: absolute; left: 50%; width: 2px; margin-left: -1px;
+  background: linear-gradient(rgba(255, 255, 255, 0.35), transparent);
+  filter: blur(0.6px);
+}
+.bridge-lamp--deck::after { top: 6.6vw; height: 3.4vw; opacity: 0.6; }
+.bridge-lamp--town { width: 2px; height: 2px; margin: -1px 0 0 -1px; opacity: 0.8; box-shadow: 0 0 5px 1px rgba(255, 255, 255, 0.45); }
+.bridge-lamp--town::after { top: 0.9vw; height: 2.4vw; opacity: 0.7; }
+.bridge-lights[data-phase='dusk'] .bridge-lamp { opacity: 0.55; }
+
+@keyframes bridge-lamp-on { from { opacity: 0; transform: scale(0.4); } }
+@media (prefers-reduced-motion: no-preference) {
+  .bridge-lamp--town:nth-child(3n) { animation: bridge-lamp-on 0.6s ease calc(var(--i) * 70ms + 0.4s) both, bridge-flicker 7s steps(1) calc(var(--i) * 0.9s) infinite; }
+}
+@keyframes bridge-flicker { 0%, 92%, 100% { opacity: 0.8; } 94% { opacity: 0.25; } 96% { opacity: 0.8; } }
+
+/* Phones: the picture is wider than the screen and pans, so lamp positions would not line up. */
+@media (max-width: 639px) { .bridge-lamp { display: none; } }
+@media (min-width: 640px) { .bridge-clock { top: 39%; } }
+
+.bridge-clock {
+  /* In the empty sky under the wordmark: the corners belong to the fixed Ask AI and Top buttons. */
+  position: absolute; right: clamp(1.25rem, 3.75vw, 7.5rem); top: 44%; z-index: 3;
+  display: inline-flex; align-items: center; gap: 0.55rem; margin: 0;
+  color: rgba(255, 255, 255, 0.55); font-size: 0.7rem; letter-spacing: 0.14em; white-space: nowrap;
+}
+.bridge-clock__dot { width: 6px; height: 6px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.6); }
+.bridge-clock__dot[data-lit] { background: #fff; box-shadow: 0 0 8px rgba(255, 255, 255, 0.8); }
+@media (prefers-reduced-motion: reduce) { .bridge-lamp, .bridge-lamp--town { animation: none !important; } }

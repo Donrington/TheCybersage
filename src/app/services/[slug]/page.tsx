@@ -109,7 +109,7 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
             <section aria-labelledby="svc-proof" className="svc-proof">
               <h2 id="svc-proof" className="case-h t-mono">Proof</h2>
               <Link href={`/work/${proof.id}`} className="svc-proof-card group">
-                <span className="svc-proof-img">
+                <span className="svc-proof-img" data-vt-shot>
                   <Image src={proof.image} alt={`${proof.name}: ${proof.category}`} fill sizes="(min-width: 900px) 46vw, 92vw" quality={80} className="object-cover object-top" />
                 </span>
                 <span className="svc-proof-text">
@@ -129,7 +129,7 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
                 {related.map((r) => (
                   <li key={r.id}>
                     <Link href={`/work/${r.id}`} className="case-more-card group">
-                      <span className="case-more-img">
+                      <span className="case-more-img" data-vt-shot>
                         <Image src={r.image} alt="" fill sizes="(min-width: 900px) 30vw, 92vw" quality={75} className="object-cover object-top" />
                       </span>
                       <span className="case-more-name">{r.name}</span>

@@ -10,7 +10,15 @@ import type { Ref } from 'react';
  * the survey grid runs straight through it and no cut-out asset is needed. The
  * rule, its tags and its node live in a sibling layer that is not multiplied.
  */
-export function HeroFigure({ boxRef, readoutRef }: { boxRef: Ref<HTMLDivElement>; readoutRef: Ref<HTMLSpanElement> }) {
+export function HeroFigure({
+  boxRef,
+  readoutRef,
+  canvasRef,
+}: {
+  boxRef: Ref<HTMLDivElement>;
+  readoutRef: Ref<HTMLSpanElement>;
+  canvasRef?: Ref<HTMLCanvasElement>;
+}) {
   return (
     <div className="hero-figure-slot">
       <div ref={boxRef} className="hero-figure-box">
@@ -36,6 +44,7 @@ export function HeroFigure({ boxRef, readoutRef }: { boxRef: Ref<HTMLDivElement>
               quality={90}
             />
           </div>
+          <canvas ref={canvasRef} className="hero-figure-ink" aria-hidden />
         </div>
 
         <div className="hero-split-ui" aria-hidden>
