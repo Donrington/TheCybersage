@@ -18,6 +18,7 @@ import { LoopVideo } from '@/components/LoopVideo';
 import { Corners } from '@/components/ui/Corners';
 import { InkWordmark } from '@/components/ui/InkWordmark';
 import { BridgeLights } from '@/components/ui/BridgeLights';
+import { Fireworks } from '@/components/festive/Fireworks';
 import { LiveSystems } from '@/components/ui/LiveSystems';
 
 // Fetched only once Contact is near and never under reduced motion. The hero's own WebGL network field, calmer: no three.js, no second renderer.
@@ -639,6 +640,7 @@ function FooterBridge() {
           draggable={false}
           className="footer-bridge__img pointer-events-none select-none object-cover"
         />
+        <Fireworks />
         <BridgeLights />
       </div>
 

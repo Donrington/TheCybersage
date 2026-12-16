@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useFestive, msToNewYear, type Festive } from '@/lib/festive';
 import './bridge-lights.css';
 
 /**
@@ -36,6 +37,23 @@ function lagosNow(pin: number | null) {
   return { h, label: `${String(h).padStart(2, '0')}:${m}` };
 }
 
+function festiveGreeting(f: Festive | null): string | null {
+  if (!f?.on) return null;
+  if (f.month === 12 && f.day === 31) {
+    const ms = msToNewYear(f.nextYear);
+    if (ms <= 0) return `HAPPY ${f.nextYear}`;
+    const s = Math.floor(ms / 1000);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${f.nextYear} IN ${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
+  }
+  if (f.month === 1) return `HAPPY NEW YEAR ${f.nextYear}`;
+  if (f.day === 24) return 'CHRISTMAS EVE';
+  if (f.day === 25) return 'MERRY CHRISTMAS';
+  if (f.day === 26) return 'BOXING DAY';
+  if (f.day >= 20) return 'SEASON’S GREETINGS';
+  return null;
+}
+
 export function BridgeLights() {
   const [now, setNow] = useState<{ h: number; label: string } | null>(null);
 
@@ -48,11 +66,22 @@ export function BridgeLights() {
     return () => window.clearInterval(id);
   }, []);
 
+  // Festive season: the readout trades its status for the day's greeting, and on 31 December counts down to midnight.
+  const festive = useFestive();
+  const [, setTick] = useState(0);
+  const countdown = !!festive?.on && festive.month === 12 && festive.day === 31;
+  useEffect(() => {
+    if (!countdown) return;
+    const id = window.setInterval(() => setTick((n) => n + 1), 1000);
+    return () => window.clearInterval(id);
+  }, [countdown]);
+  const greeting = festiveGreeting(festive);
+
   // Server render and first paint: nothing, so there is no hydration mismatch and no wrong guess at the hour.
   if (!now) return null;
   const phase = phaseOf(now.h);
   const lit = phase === 'night' || phase === 'dusk';
-  const status = { night: 'LIGHTS ON', dusk: 'LIGHTS COMING ON', dawn: 'FIRST LIGHT', day: 'DAYLIGHT' }[phase];
+  const status = greeting ?? { night: 'LIGHTS ON', dusk: 'LIGHTS COMING ON', dawn: 'FIRST LIGHT', day: 'DAYLIGHT' }[phase];
 
   return (
     <>
@@ -69,7 +98,7 @@ export function BridgeLights() {
       </div>
       <p className="bridge-clock t-mono" aria-label={`Lagos time ${now.label}, ${status.toLowerCase()}`}>
         <span className="bridge-clock__dot" data-lit={lit ? '' : undefined} aria-hidden />
-        LAGOS {now.label} · {status}
+        LAGOS {now.label} · {greeting ? <span className="bridge-clock__greeting">{greeting}</span> : status}
       </p>
     </>
   );

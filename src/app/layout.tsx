@@ -7,6 +7,9 @@ import { FAQS } from '@/content/faq';
 import { SoundLayer } from '@/components/SoundLayer';
 import { CommandPalette } from '@/components/CommandPalette';
 import { PageTransitions } from '@/components/PageTransitions';
+import { Snowfall } from '@/components/festive/Snowfall';
+import { FestiveProvider } from '@/lib/festive';
+import { festiveState } from '@/lib/festiveDate';
 
 // The face for the small uppercase labels (BASE, STACK, STATUS, the nav cells, the sheet annotations). Variable, so the
 // weights are free; next/font self-hosts it and sizes a fallback to match, so labels do not jump when it arrives.
@@ -495,7 +498,9 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const nonce = (await headers()).get('x-nonce') ?? undefined;
+  const requestHeaders = await headers();
+  const nonce = requestHeaders.get('x-nonce') ?? undefined;
+  const festive = festiveState(new Date(), requestHeaders.get('x-search') ?? '');
 
   return (
     <html lang="en" className={`${instrumentSerif.variable} ${spaceGrotesk.variable}`} suppressHydrationWarning>
@@ -514,9 +519,10 @@ export default async function RootLayout({
         {/* Without JavaScript the full-screen loader can never lift: hide it so the page reads. */}
         <noscript><style>{'[role="status"][aria-label="Loading"]{display:none!important}'}</style></noscript>
         <SoundLayer />
-        {children}
+        <FestiveProvider on={festive.on}>{children}</FestiveProvider>
         <CommandPalette />
         <PageTransitions />
+        <Snowfall />
         <Analytics />
       </body>
     </html>

@@ -26,6 +26,8 @@ export function proxy(request: NextRequest) {
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-nonce', nonce);
+  // The layout reads `?festive` / `?nye` overrides from this (it has no other access to the query string).
+  requestHeaders.set('x-search', request.nextUrl.search);
   requestHeaders.set('Content-Security-Policy', csp);
 
   const response = NextResponse.next({

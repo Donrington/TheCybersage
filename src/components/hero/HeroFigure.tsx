@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import type { Ref } from 'react';
+import { useSeason } from '@/lib/festive';
 
 /**
  * The portrait, twice: a draughtsman's line study and the photograph it was
@@ -19,13 +20,16 @@ export function HeroFigure({
   readoutRef: Ref<HTMLSpanElement>;
   canvasRef?: Ref<HTMLCanvasElement>;
 }) {
+  // Festive season (lib/festiveDate.ts): both registered portraits wear the hat, drawn in red pencil on the study and
+  // in velvet on the photograph, cut from one outline so the two halves still meet at the rule.
+  const xmas = useSeason();
   return (
     <div className="hero-figure-slot">
       <div ref={boxRef} className="hero-figure-box">
         <div className="hero-figure">
           <div className="hero-figure-layer hero-figure-draft" aria-hidden>
             <Image
-              src="/hero/portrait-draft.webp"
+              src={xmas ? '/hero/portrait-draft-xmas.webp' : '/hero/portrait-draft.webp'}
               alt=""
               fill
               loading="eager"
@@ -35,8 +39,12 @@ export function HeroFigure({
           </div>
           <div className="hero-figure-layer hero-figure-built">
             <Image
-              src="/hero/portrait-built.jpg"
-              alt="Abakwe Carrington, infrastructure and systems architect. Black-and-white portrait."
+              src={xmas ? '/hero/portrait-built-xmas.jpg' : '/hero/portrait-built.jpg'}
+              alt={
+                xmas
+                  ? 'Abakwe Carrington, infrastructure and systems architect. Black-and-white portrait, wearing a red Santa hat.'
+                  : 'Abakwe Carrington, infrastructure and systems architect. Black-and-white portrait.'
+              }
               fill
               loading="eager"
               fetchPriority="high"
