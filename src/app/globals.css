@@ -2162,6 +2162,14 @@ section[data-theme='dark']::after, section[data-theme='light']:not(.hero-sheet):
     flex-direction: column;
     min-height: 0;
   }
+  /* Single plates: the X-ray wrapper sits between the media column and the frame, so it has to pass the height on
+     (without this the frame body collapses to zero and the screenshot disappears). */
+  .work-section .work-media-single > .xray-host {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+  }
   .work-section .work-frame-body {
     flex: 1 1 0;
     min-height: 0;
